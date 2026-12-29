@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تابع ابنك</title>
+<style>
+:root{color-scheme:light;--bg:#f2f5f9;--card:#fff;--ink:#152033;--main:#1d4e89;--line:#cbd5e3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1622;--card:#1a2435;--ink:#e6edf7;--line:#35445c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1622;--card:#1a2435;--ink:#e6edf7;--line:#35445c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 Tahoma,sans-serif}
+main{max-width:600px;margin:auto;padding:16px}
+h1{color:var(--main);background:var(--card);border-radius:10px;padding:10px;text-align:center}
+input,select,button{font:inherit;width:100%;padding:9px;margin:4px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{background:var(--main);color:#fff;cursor:pointer}
+.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+.r{display:flex;gap:6px}
+.on{outline:3px solid #f2b705}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<img id="ph" alt="صورة المدرس" hidden style="display:block;margin:auto;width:110px;height:110px;border-radius:50%;object-fit:cover">
+<h1>تابع ابنك</h1>
+<p id="msg" role="status">بيحمّل…</p>
+<section id="home" hidden>
+<div class="c"><b>ولي الأمر</b><input id="code" placeholder="اكتب كود ابنك" dir="ltr"><button id="see">اعرض التقرير</button><div id="rep"></div></div>
+<button id="teach">دخول المدرس</button>
+</section>
+<section id="panel" hidden>
+<label class="c" style="display:block">صورتك (بتظهر لولي الأمر)<input type="file" id="pf" accept="image/*"></label>
+<div class="c"><b>إضافة طالب</b><input id="nm" placeholder="اسم الطالب"><input id="gp" placeholder="المجموعة (مثال: تانية إعدادي - السبت)"><button id="add">ضيف</button></div>
+<div id="filter"></div>
+<label>تاريخ الحصة<input type="date" id="day"></label>
+<div id="list"></div>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js"></script>
+<script>
+const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
+const LV=['لسه ما اتحددش','ممتاز','جيد جدًا','جيد','محتاج متابعة'];
+let db,kids={},unsub,queue=Promise.resolve();
+const el=(tag,text,parent,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent&&parent.append(e);return e};
+const enc=new TextEncoder(),b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function keys(code){
+const k=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveBits']);
+const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('tabe3'),iterations:100000,hash:'SHA-256'},k,512);
+const id=[...new Uint8Array(bits,0,16)].map(x=>x.toString(16).padStart(2,'0')).join('');
+return{id,key:await crypto.subtle.importKey('raw',bits.slice(32),'AES-GCM',false,['encrypt','decrypt'])}}
+function save(k){
+const copy=JSON.parse(JSON.stringify(k));say('بيحفظ…');
+queue=queue.then(async()=>{
+await db.doc('roster/'+copy.code).set({j:JSON.stringify(copy)});
+const{id,key}=await keys(copy.code),iv=crypto.getRandomValues(new Uint8Array(12));
+const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({...copy,phone:undefined})));
+await db.doc('reports/'+id).set({iv:b64(iv),data:b64(data)});say('اتحفظ')
+}).catch(()=>say('الحفظ فشل، جرّب تاني'))}
+let grp=null;const open=new Set();
+const groupMsg=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.msg)||{}).msg||'';
+function draw(){
+const f=$('filter'),L=$('list'),all=Object.values(kids),gn=k=>k.group||'من غير مجموعة';
+f.replaceChildren();L.replaceChildren();
+$('gp').hidden=grp!==null;
+if(grp===null){
+[...new Set(all.map(gn))].forEach(g=>{el('button',g+' ('+all.filter(k=>gn(k)===g).length+' طالب)',L).onclick=()=>{grp=g;$('gp').value=g;draw()}});return}
+el('button','رجوع للمجموعات',f).onclick=()=>{grp=null;$('gp').value='';draw()};
+el('h2',grp,f);
+el('button','الكل حضر',f).onclick=()=>{const day=$('day').value;if(!day)return say('اختار التاريخ');all.filter(k=>gn(k)===grp&&!k.days[day]).forEach(k=>{k.days[day]='P';save(k)});draw()};
+const gi=el('input','',f);gi.value=grp;gi.setAttribute('aria-label','اسم المجموعة');
+el('button','احفظ اسم المجموعة',f).onclick=()=>{const v=gi.value.trim();if(!v||v===grp)return;all.filter(k=>gn(k)===grp).forEach(k=>{k.group=v;save(k)});grp=v;$('gp').value=v;draw()};
+const gm=el('textarea','',f);gm.rows=3;gm.placeholder='رسالة لكل أولياء أمور المجموعة';gm.style.cssText='width:100%;font:inherit;padding:9px';gm.value=(all.find(k=>gn(k)===grp&&k.msg)||{}).msg||'';
+el('button','ابعت الرسالة للمجموعة',f).onclick=()=>{const v=gm.value.trim();all.filter(k=>gn(k)===grp).forEach(k=>{k.msg=v;save(k)})};
+const wa=el('a','ابعتها على واتساب',f);wa.target='_blank';wa.rel='noopener';wa.style.cssText='display:block;text-align:center;padding:9px;border-radius:8px;background:#146c43;color:#fff';
+const link=()=>{wa.href='https://wa.me/?text='+encodeURIComponent(gm.value.trim())};gm.oninput=link;link();
+all.filter(k=>gn(k)===grp).sort((a,b)=>a.name.localeCompare(b.name,'ar')).forEach(k=>{
+const c=el('div','',L,'c'),row=el('div','',c,'r');
+el('button',k.name,row).onclick=()=>{open.has(k.code)?open.delete(k.code):open.add(k.code);draw()};
+[['P','حضر'],['A','غاب']].forEach(([v,t])=>{const b=el('button',t,row,k.days[$('day').value]===v?'on':'');b.style.width='5em';b.onclick=()=>{const day=$('day').value;if(!day)return say('اختار التاريخ');if(k.days[day]===v)delete k.days[day];else k.days[day]=v;save(k);draw()}});
+const ph=el('input','',c);ph.type='tel';ph.dir='ltr';ph.placeholder='رقم ولي الأمر 01xxxxxxxxx';ph.value=k.phone||'';
+const pw=el('a','ابعت التقرير واتساب',c);pw.target='_blank';pw.rel='noopener';pw.style.cssText='display:block;text-align:center;padding:9px;border-radius:8px;background:#146c43;color:#fff';
+ph.onchange=()=>{k.phone=ph.value.trim();save(k)};
+pw.onclick=e=>{let n=ph.value.replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).replace(/\D/g,'').replace(/^00/,'');if(n.startsWith('01'))n='2'+n;if(n.length<11){e.preventDefault();return say('اكتب رقم ولي الأمر صح')}pw.href='https://wa.me/'+n+'?text='+encodeURIComponent([gm.value.trim(),'تقرير الطالب: '+k.name,'المستوى: '+k.level,k.note&&'ملاحظة المدرس: '+k.note,...(k.scores||[]).map(([a,b])=>'امتحان '+a+' : '+b),'حضر '+Object.values(k.days).filter(v=>v==='P').length+' وغاب '+Object.values(k.days).filter(v=>v==='A').length,...Object.entries(k.days).sort().reverse().slice(0,8).map(([d,v])=>d+' : '+(v==='P'?'حضر':'غاب'))].filter(Boolean).join('\n'))};
+if(!open.has(k.code))return;
+el('div','كود ولي الأمر: '+k.code,c);
+const ni=el('input','',c);ni.value=k.name;ni.setAttribute('aria-label','اسم الطالب');ni.onchange=()=>{const v=ni.value.trim();if(v){k.name=v;save(k);draw()}};
+const mg=el('input','',c);mg.value=k.group||'';mg.placeholder='اسم المجموعة';mg.setAttribute('aria-label','مجموعة الطالب');mg.setAttribute('list','groups');
+const dl=el('datalist','',c);dl.id='groups';[...new Set(all.map(x=>x.group).filter(Boolean))].forEach(g=>dl.append(new Option(g)));
+el('button','انقل للمجموعة دي',c).onclick=()=>{const v=mg.value.trim().replace('من غير مجموعة','');if(v===(k.group||''))return;k.msg=groupMsg(v);k.group=v;open.delete(k.code);save(k);if(!Object.values(kids).some(x=>gn(x)===grp)){grp=null;$('gp').value=''}draw()};
+const s=el('select','',c);LV.forEach(l=>s.add(new Option(l)));s.value=k.level;s.onchange=()=>{k.level=s.value;save(k)};
+const n=el('input','',c);n.placeholder='ملاحظة لولي الأمر';n.value=k.note;n.onchange=()=>{k.note=n.value;save(k)};
+const en=el('input','',c);en.placeholder='اسم الامتحان';const sc=el('input','',c);sc.placeholder='الدرجة (مثال: 18 من 20)';
+el('button','سجّل الدرجة',c).onclick=()=>{const a=en.value.trim(),b=sc.value.trim();if(!a||!b)return say('اكتب اسم الامتحان والدرجة');k.scores=[...(k.scores||[]).filter(x=>x[0]!==a),[a,b]];save(k);draw()};
+(k.scores||[]).forEach(([a,b])=>{const sr=el('div','',c,'r');el('span',a+' : '+b,sr).style.flex='1';const x=el('button','امسح',sr);x.style.width='7em';x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد؟';return}k.scores=k.scores.filter(y=>y[0]!==a);save(k);draw()}});
+const d=el('button','امسح الطالب',c);d.onclick=()=>{
+if(!d.dataset.sure){d.dataset.sure=1;d.textContent='اضغط تاني للتأكيد';return}
+queue=queue.then(async()=>{const{id}=await keys(k.code);await db.doc('reports/'+id).delete();await db.doc('roster/'+k.code).delete();delete kids[k.code];if(!Object.values(kids).some(x=>gn(x)===grp))grp=null;draw()}).catch(()=>say('المسح فشل'))}})}
+$('add').onclick=()=>{
+const name=$('nm').value.trim();if(!name)return say('اكتب الاسم');
+const code=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');
+kids[code]={code,name,group:$('gp').value.trim().replace('من غير مجموعة',''),level:LV[0],note:'',days:{}};
+kids[code].msg=groupMsg(kids[code].group);
+$('nm').value='';grp=kids[code].group||'من غير مجموعة';$('gp').value=grp;save(kids[code]);draw()};
+$('teach').onclick=async()=>{
+say('لحظة…');
+if(!firebase.auth().currentUser){try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){return say('الدخول ما تمش. افتح اللينك من Chrome وجرّب تاني.')}}
+try{await db.doc('roster/_check').set({t:1});
+const q=await db.collection('roster').get();
+q.docs.forEach(d=>{if(d.id!=='_check')kids[d.id]=JSON.parse(d.data().j)});
+$('home').hidden=true;$('panel').hidden=false;say('');draw()
+}catch(e){await firebase.auth().signOut();say('الصفحة دي للمدرس بس، أو التحميل فشل.')}};
+$('see').onclick=async()=>{
+const code=$('code').value.trim().toUpperCase();if(!code)return say('اكتب الكود');
+const{id,key}=await keys(code);unsub&&unsub();$('rep').replaceChildren();say('بيدوّر…');
+unsub=db.doc('reports/'+id).onSnapshot(async snap=>{
+const r=$('rep');r.replaceChildren();
+if(!snap.exists)return say('مفيش تقرير بالكود ده');
+try{const x=snap.data(),k=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(x.iv)},key,un(x.data))));
+r.replaceChildren();say('');el('h2',k.name,r);if(k.msg)el('div','رسالة للمجموعة: '+k.msg,r,'c').style.whiteSpace='pre-wrap';el('div','المستوى: '+k.level,r);if(k.note)el('div','ملاحظة المدرس: '+k.note,r);
+(k.scores||[]).forEach(([a,b])=>el('div','امتحان '+a+' : '+b,r));
+const days=Object.entries(k.days).sort().reverse();
+el('div','حضر '+days.filter(d=>d[1]==='P').length+' وغاب '+days.filter(d=>d[1]==='A').length,r);
+days.forEach(([d,v])=>el('div',d+' : '+(v==='P'?'حضر':'غاب'),r))
+}catch(e){say('التقرير مش راضي يفتح')}},()=>say('التحميل فشل، جرّب تاني'))};
+$('day').value=new Date().toLocaleDateString('en-CA');
+$('day').onchange=draw;
+(()=>{if(!window.firebase)return say('التحميل فشل، اتأكد من النت وافتح الصفحة تاني');
+firebase.initializeApp({apiKey:"AIzaSyBmWc5UhIbtAhF0H3pUqvw-sSuKSpHsiPM",authDomain:"mr-ahmed-elessawi.firebaseapp.com",projectId:"mr-ahmed-elessawi",appId:"1:658869924572:web:a1f14e38400cf48b7d3a19"});
+db=firebase.firestore();
+$('home').hidden=false;say('');
+db.doc('reports/_photo').onSnapshot(s=>{const u=s.exists&&s.data().src;if(u&&u.startsWith('data:image/jpeg')){$('ph').src=u;$('ph').hidden=false}},()=>{});
+$('pf').onchange=async()=>{try{const b=await createImageBitmap($('pf').files[0]),m=Math.min(b.width,b.height),c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,256,256);await db.doc('reports/_photo').set({src:c.toDataURL('image/jpeg',0.8)});say('الصورة اتحفظت')}catch(e){say('الصورة ما اتحفظتش، جرّب صورة تانية')}};
+if(location.hash==='#parent')$('teach').hidden=true;
+if(location.hash==='#teacher'){document.querySelector('#home .c').hidden=true;const off=firebase.auth().onAuthStateChanged(u=>{off();if(u)$('teach').click()})}})();
+onhashchange=()=>location.reload();
+</script>
+</body>
+</html>
