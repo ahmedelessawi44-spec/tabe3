@@ -95,24 +95,26 @@ button[data-sure="1"]{background:#b45309!important}
 <div id="tst" role="status" aria-live="polite"></div>
 </main>
 <script>
-(function(){var h=document.getElementById('home'),m=document.getElementById('msg');if(h)h.hidden=false;if(m)m.textContent='';})();
+(function(){
+var h=document.getElementById('home'),m=document.getElementById('msg');
+if(h)h.hidden=false;if(m)m.textContent='';
+var say=function(t){if(m)m.textContent=t};
+var see=document.getElementById('see'),teach=document.getElementById('teach');
+window.__pending=window.__pending||'';
+if(see)see.onclick=function(){var c=document.getElementById('code');if(!c||!c.value.trim())return say('اكتب كود ابنك');window.__pending='see';say('لحظة، بيحمّل…');};
+if(teach)teach.onclick=function(){window.__pending='teach';say('لحظة، بيحمّل…');};
+setTimeout(function(){if(window.__pending&&!window.__appReady)say('النت بطيء شوية… استنى ثانية أو حدّث الصفحة')},12000);
+})();
 </script>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 <script>
-window.__fbReady=new Promise(function(res){
-var base=['https://www.gstatic.com/firebasejs/13.5.1/','https://cdn.jsdelivr.net/npm/firebase@13.5.1/'];
-var f=['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'],n=0,fin=0;
-function done(){if(fin)return;if(++n===3){fin=1;res()}}
-f.forEach(function(x){
- var a=document.createElement('script');a.async=false;a.src=base[0]+x;
- a.onload=done;
- a.onerror=function(){var b=document.createElement('script');b.async=false;b.src=base[1]+x;b.onload=done;b.onerror=done;document.head.appendChild(b)};
- document.head.appendChild(a)});
-setTimeout(function(){if(!fin){fin=1;res()}},8000);
-});
 </script>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js"></script>
+<script>window.__fbReady=Promise.resolve();</script>
 <script>
 window.__fbReady.then(function(){
 const $=i=>document.getElementById(i);
@@ -472,8 +474,6 @@ if((k.photos||[]).length){const g=card('📸 صور من المدرس','sec-teal
 const months=[...new Set(ses.map(d=>d.slice(0,7)))].filter(m=>m!==month);
 if(months.length){const h=card('🗂 الشهور اللي فاتت','sec-navy');months.forEach(m=>{const x=days.filter(d=>d[0].startsWith(m)),det=el('details','',h,'sec');el('summary',mn(m)+(score(k,m)===null?'':' — '+score(k,m)+'%')+' — حضر '+count(x,'P')+'، متأخر '+count(x,'L')+'، غاب '+count(x,'A'),det);ses.filter(d=>d.startsWith(m)).forEach(d=>el('div',line(k,d),det))})}}
 $('q').oninput=()=>draw();
-$('bk').onclick=()=>{const list=Object.values(kids);if(!list.length)return say('مفيش طلاب');const a=el('a','',document.body);a.href=URL.createObjectURL(new Blob([JSON.stringify(list)],{type:'application/json'}));a.download='tabe3-backup-'+today()+'.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('النسخة نزلت')};
-$('rs').onchange=async()=>{try{const list=JSON.parse(await $('rs').files[0].text()).filter(k=>k&&/^[A-Z2-9]{8}$/.test(k.code)&&typeof k.name==='string'&&k.days&&!kids[k.code]);list.forEach(k=>{delete k.voices;delete k.photos;kids[k.code]=k;save(k)});draw();say(list.length?'رجع '+list.length+' طالب':'مفيش طلاب ناقصين في الملف')}catch(e){say('الملف ده مش نسخة صحيحة')}$('rs').value=''};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('panel').hidden&&!picked&&sel!==today())draw()});
 $('am').oninput=()=>{$('am').dataset.typed=1};
 $('as').onclick=()=>{const list=Object.values(kids),v=$('am').value.trim();if(!list.length)return say('ضيف طلاب الأول');
@@ -521,6 +521,7 @@ r.replaceChildren();say('');$('pm').hidden=false;$('pr').onclick=()=>parentRec(i
 (()=>{if(!window.firebase)return say('محتاج نت مرة واحدة علشان يفتح. اتأكد من النت وحدّث الصفحة');
 firebase.initializeApp({apiKey:"AIzaSyBmWc5UhIbtAhF0H3pUqvw-sSuKSpHsiPM",authDomain:"mr-ahmed-elessawi.firebaseapp.com",projectId:"mr-ahmed-elessawi",appId:"1:658869924572:web:a1f14e38400cf48b7d3a19"});
 db=firebase.firestore();
+window.__appReady=1;setTimeout(function(){var p=window.__pending;if(p==='see'){window.__pending='';var b=$('see');if(b)b.click()}else if(p==='teach'){window.__pending='';var t2=$('teach');if(t2)t2.click()}},50);
 $('home').hidden=false;say('');
 db.doc('reports/_photo').onSnapshot(s=>{const u=s.exists&&s.data().src;if(u&&u.startsWith('data:image/jpeg')){$('ph').src=u;$('ph').hidden=false}},()=>{});
 $('pf').onchange=async()=>{try{const b=await createImageBitmap($('pf').files[0]),m=Math.min(b.width,b.height),c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,256,256);await db.doc('reports/_photo').set({src:c.toDataURL('image/jpeg',0.8)});say('الصورة اتحفظت')}catch(e){say('الصورة ما اتحفظتش، جرّب صورة تانية')}};
@@ -529,7 +530,7 @@ if(location.hash==='#teacher'){document.querySelector('#home .c').hidden=true;co
 onhashchange=()=>location.reload();
 const openFromHash=()=>{const h=(location.hash||'').replace('#','').trim().toUpperCase();if(/^[A-Z2-9]{8}$/.test(h)){const c=$('code');if(!c)return;c.value=h;const b=$('see');if(b&&window.firebase)b.click()}};
 openFromHash();
-});
+}).catch(function(e){var m=document.getElementById('msg');if(m)m.textContent='حصل خطأ، حدّث الصفحة';try{console.log(e)}catch(_){}});
 </script>
 </body>
 </html>
