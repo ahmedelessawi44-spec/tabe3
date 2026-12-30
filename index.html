@@ -41,7 +41,7 @@ textarea{font:inherit;width:100%;padding:9px;border:1px solid var(--line);border
 <h1>تابع ابنك</h1>
 <p id="msg" role="status">بيحمّل…</p>
 <section id="home" hidden>
-<div class="c"><b>ولي الأمر</b><input id="code" placeholder="اكتب كود ابنك" dir="ltr"><button id="see">اعرض التقرير</button><div id="rep"></div><div id="pm" hidden><b>ابعت رسالة للمدرس</b><textarea id="pt" rows="3" maxlength="500" style="width:100%;font:inherit;padding:9px"></textarea><button id="ps">ابعت للمدرس</button></div></div>
+<div class="c"><b>ولي الأمر</b><input id="code" placeholder="اكتب كود ابنك" dir="ltr"><button id="see">اعرض التقرير</button><div id="rep"></div><div id="pm" hidden><b>ابعت رسالة للمدرس</b><textarea id="pt" rows="3" maxlength="500" style="width:100%;font:inherit;padding:9px"></textarea><button id="ps">ابعت للمدرس</button><button id="pr">🎤 سجّل رسالة صوتية</button></div></div>
 <button id="teach">دخول المدرس</button>
 </section>
 <section id="panel" hidden>
@@ -61,7 +61,7 @@ const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
 const LV=['لسه ما اتحددش','ممتاز','جيد جدًا','جيد','محتاج متابعة'];
 let db,kids={},unsub,queue=Promise.resolve();
 const el=(tag,text,parent,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent&&parent.append(e);return e};
-const enc=new TextEncoder(),b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const enc=new TextEncoder(),b64=a=>{const u=new Uint8Array(a);let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(t)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function keys(code){
 const k=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveBits']);
 const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('tabe3'),iterations:100000,hash:'SHA-256'},k,512);
@@ -76,6 +76,28 @@ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.s
 await db.doc('reports/'+id).set({iv:b64(iv),data:b64(data)});say('اتحفظ')
 }).catch(()=>say('الحفظ فشل، جرّب تاني'))}
 let grp=null;const open=new Set();
+let rec=null,prec=null;
+async function parentRec(rid,name){const b=$('pr');if(prec){if(prec.mr)prec.mr.stop();return}const cur=prec={};
+try{const stream=await navigator.mediaDevices.getUserMedia({audio:true}),mr=new MediaRecorder(stream,{audioBitsPerSecond:24000}),parts=[];
+mr.ondataavailable=e=>parts.push(e.data);
+mr.onstop=()=>{clearTimeout(cur.t);stream.getTracks().forEach(t=>t.stop());prec=null;b.textContent='🎤 سجّل رسالة صوتية';b.style.background='';if(cur.drop)return;say('بيبعت…');const f=new FileReader();f.onload=()=>{if(f.result.length>400000)return say('التسجيل طويل، سجّل أقصر');db.collection('inbox').add({rid,name:name.slice(0,100),text:'',audio:f.result,at:Date.now()}).then(()=>say('الرسالة الصوتية وصلت للمدرس')).catch(()=>say('التسجيل ما اتبعتش، جرّب تاني'))};f.readAsDataURL(new Blob(parts,{type:mr.mimeType}))};
+cur.mr=mr;mr.start();cur.t=setTimeout(()=>mr.state==='recording'&&mr.stop(),60000);b.textContent='⏹ وقف وابعت';b.style.background='#a4441c';say('🔴 بيسجل… (أقصى مدة دقيقة)')
+}catch(e){prec=null;say('مش قادر أفتح المايك. اسمح للموقع باستخدامه وجرّب تاني.')}}
+async function toggleRec(k){
+if(rec){if(rec.code===k.code&&rec.mr)rec.mr.stop();else say('وقف التسجيل المفتوح الأول');return}
+const cur=rec={code:k.code};
+try{const stream=await navigator.mediaDevices.getUserMedia({audio:true}),mr=new MediaRecorder(stream,{audioBitsPerSecond:24000}),parts=[];
+mr.ondataavailable=e=>parts.push(e.data);
+mr.onstop=()=>{clearTimeout(cur.t);stream.getTracks().forEach(t=>t.stop());rec=null;addVoice(k,new Blob(parts,{type:mr.mimeType}));draw()};
+cur.mr=mr;mr.start();cur.t=setTimeout(()=>mr.state==='recording'&&mr.stop(),120000);say('🔴 بيسجل… (أقصى مدة دقيقتين)');draw()
+}catch(e){rec=null;say('مش قادر أفتح المايك. اسمح للموقع باستخدامه وجرّب تاني.')}}
+function addVoice(k,blob){say('بيرفع التسجيل…');queue=queue.then(async()=>{const url=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(blob)});if(url.length>700000)throw 1;const{id,key}=await keys(k.code),n='v'+Date.now().toString(36),iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(url));await db.doc('reports/'+id+'-'+n).set({iv:b64(iv),data:b64(data)});k.voices=[...(k.voices||[]),{n,d:today()}];save(k);draw()}).catch(()=>say('التسجيل ما اترفعش، جرّب تسجيل أقصر'))}
+function voiceView(code,v,parent){const b=el('button','🎧 رسالة صوتية — '+dn(v.d),parent),au=el('audio','',parent);au.controls=true;au.hidden=true;au.style.width='100%';
+b.onclick=async()=>{if(au.src){au.hidden=false;au.play().catch(()=>{});return}say('بيفتح التسجيل…');try{const{id,key}=await keys(code);const x=await new Promise((ok,no)=>{const off=db.doc('reports/'+id+'-'+v.n).onSnapshot(sn=>{if(sn.exists){ok(sn.data());setTimeout(()=>off())}},no)});const u=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(x.iv)},key,un(x.data)));if(!u.startsWith('data:audio/'))throw 1;au.src=u;au.hidden=false;say('');au.play().catch(()=>{})}catch(e){say('التسجيل مش راضي يفتح')}}}
+async function shrink(file){const b=await createImageBitmap(file),r=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*r);c.height=Math.round(b.height*r);c.getContext('2d').drawImage(b,0,0,c.width,c.height);let q=.75,u=c.toDataURL('image/jpeg',q);while(u.length>600000&&q>.3){q-=.1;u=c.toDataURL('image/jpeg',q)}if(u.length>700000)throw 1;return u}
+function addPhoto(k,file,title){say('بيرفع الصورة…');queue=queue.then(async()=>{const url=await shrink(file),{id,key}=await keys(k.code),n=Date.now().toString(36),iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(url));await db.doc('reports/'+id+'-'+n).set({iv:b64(iv),data:b64(data)});k.photos=[...(k.photos||[]),{n,t:title||'صورة',d:today()}];save(k);draw()}).catch(()=>say('الصورة ما اترفعتش، جرّب تاني'))}
+function photoView(code,ph,parent){const b=el('button','🖼 '+ph.t+' — '+dn(ph.d),parent),img=el('img','',parent);img.alt=ph.t;img.hidden=true;img.style.cssText='width:100%;border-radius:8px';
+b.onclick=async()=>{if(img.src){img.hidden=!img.hidden;return}say('بيفتح الصورة…');try{const{id,key}=await keys(code);const x=await new Promise((ok,no)=>{const off=db.doc('reports/'+id+'-'+ph.n).onSnapshot(sn=>{if(sn.exists){ok(sn.data());setTimeout(()=>off())}},no)});const u=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(x.iv)},key,un(x.data)));if(!u.startsWith('data:image/jpeg'))throw 1;img.src=u;img.hidden=false;say('')}catch(e){say('الصورة مش راضية تفتح')}}}
 const today=()=>new Date().toLocaleDateString('en-CA');
 const ST={P:'حضر',L:'متأخر',A:'غاب'},HW=['لسه ما اتحددش','بيعمل الواجب','أحيانًا','مش بيعمل الواجب'],BH=['لسه ما اتحددش','ممتاز','كويس','محتاج انتباه'];
 const count=(days,v)=>days.filter(d=>d[1]===v).length;
@@ -132,9 +154,13 @@ const n=el('input','',c);n.placeholder='ملاحظة لولي الأمر';n.valu
 el('div','درجات الامتحانات',c,'sec');const en=el('input','',c);en.placeholder='اسم الامتحان';const sc=el('input','',c);sc.placeholder='الدرجة (مثال: 18 من 20)';
 el('button','سجّل الدرجة',c).onclick=()=>{const a=en.value.trim(),b=sc.value.trim();if(!a||!b)return say('اكتب اسم الامتحان والدرجة');k.scores=[...(k.scores||[]).filter(x=>x[0]!==a),[a,b]];save(k);draw()};
 (k.scores||[]).forEach(([a,b])=>{const sr=el('div','',c,'r');el('span',a+' : '+b,sr).style.flex='1';const x=el('button','امسح',sr);x.style.width='7em';x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد؟';return}k.scores=k.scores.filter(y=>y[0]!==a);save(k);draw()}});
+el('div','🎤 رسالة صوتية لولي الأمر',c,'sec');const on=rec&&rec.code===k.code,rb=el('button',on?'⏹ وقف وابعت':'🎤 ابدأ التسجيل',c);if(on)rb.style.background='#a4441c';rb.onclick=()=>toggleRec(k);
+(k.voices||[]).forEach(v=>{voiceView(k.code,v,c);const x=el('button','امسح التسجيل ده',c);x.style.background='#5b6b85';x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='اضغط تاني للتأكيد';return}queue=queue.then(async()=>{const{id}=await keys(k.code);await db.doc('reports/'+id+'-'+v.n).delete();k.voices=k.voices.filter(y=>y.n!==v.n);save(k);draw()}).catch(()=>say('المسح فشل'))}});
+el('div','📸 صور لولي الأمر',c,'sec');const pt=el('input','',c);pt.placeholder='عنوان الصورة (اختياري)';const pl=el('label','اختار الصورة',c),pi=el('input','',pl);pi.type='file';pi.accept='image/*';pi.onchange=()=>{if(pi.files[0])addPhoto(k,pi.files[0],pt.value.trim())};
+(k.photos||[]).forEach(ph=>{photoView(k.code,ph,c);const x=el('button','امسح الصورة دي',c);x.style.background='#5b6b85';x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='اضغط تاني للتأكيد';return}queue=queue.then(async()=>{const{id}=await keys(k.code);await db.doc('reports/'+id+'-'+ph.n).delete();k.photos=k.photos.filter(y=>y.n!==ph.n);save(k);draw()}).catch(()=>say('المسح فشل'))}});
 const d=el('button','امسح الطالب',c);d.onclick=()=>{
 if(!d.dataset.sure){d.dataset.sure=1;d.textContent='اضغط تاني للتأكيد';return}
-queue=queue.then(async()=>{const{id}=await keys(k.code);await db.doc('reports/'+id).delete();await db.doc('roster/'+k.code).delete();delete kids[k.code];if(!Object.values(kids).some(x=>gn(x)===grp))grp=null;draw()}).catch(()=>say('المسح فشل'))}})}
+queue=queue.then(async()=>{const{id}=await keys(k.code);for(const ph of [...(k.photos||[]),...(k.voices||[])])await db.doc('reports/'+id+'-'+ph.n).delete();await db.doc('reports/'+id).delete();await db.doc('roster/'+k.code).delete();delete kids[k.code];if(!Object.values(kids).some(x=>gn(x)===grp))grp=null;draw()}).catch(()=>say('المسح فشل'))}})}
 function report(k,r){
 const card=title=>{const c=el('div','',r,'c');if(title)el('b',title,c);return c};
 const head=card();el('h2','👤 '+k.name,head);if(k.group)el('div','المجموعة: '+k.group,head);
@@ -152,6 +178,8 @@ const st=card('⭐ مستوى ابنك');[['المستوى',k.level],['الوا�
 if(k.note)el('div',k.note,card('📝 ملاحظة المدرس'),'msg');
 const ex=card('🏆 درجات الامتحانات');if(!(k.scores||[]).length)el('div','لسه مفيش درجات',ex);
 (k.scores||[]).forEach(([a,b])=>{const row=el('div','',ex,'sec');el('div',a+' : '+b,row);const m=b.replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).match(/^\s*([\d.]+)\s*(?:من|\/)\s*([\d.]+)\s*$/);if(m&&+m[2]>0){const fill=el('i','',el('div','',row,'bar'));fill.style.width=Math.min(100,m[1]*100/m[2])+'%'}});
+if((k.voices||[]).length){const g=card('🎤 رسايل صوتية من المدرس');[...k.voices].reverse().forEach(v=>voiceView(k.code,v,g))}
+if((k.photos||[]).length){const g=card('📸 صور من المدرس');[...k.photos].reverse().forEach(ph=>photoView(k.code,ph,g))}
 const months=[...new Set(ses.map(d=>d.slice(0,7)))].filter(m=>m!==month);
 if(months.length){const h=card('🗂 الشهور اللي فاتت');months.forEach(m=>{const x=days.filter(d=>d[0].startsWith(m)),det=el('details','',h,'sec');el('summary',mn(m)+' — حضر '+count(x,'P')+'، متأخر '+count(x,'L')+'، غاب '+count(x,'A'),det);ses.filter(d=>d.startsWith(m)).forEach(d=>el('div',line(k,d),det))})}}
 $('am').oninput=()=>{$('am').dataset.typed=1};
@@ -170,16 +198,16 @@ const q=await db.collection('roster').get();
 q.docs.forEach(d=>{if(d.id!=='_check')kids[d.id]=JSON.parse(d.data().j)});
 $('home').hidden=true;$('panel').hidden=false;say('');draw();
 db.collection('inbox').onSnapshot(q=>{const box=$('inbox');box.replaceChildren();if(!q.docs.length)box.textContent='مفيش رسايل';
-[...q.docs].sort((a,b)=>b.data().at-a.data().at).forEach(d=>{const m=d.data(),c=el('div','',box,'c');el('b',m.name,c);el('div',m.text,c).style.whiteSpace='pre-wrap';el('small',new Date(m.at).toLocaleString('ar-EG'),c);const rt=el('textarea','',c);rt.rows=2;rt.placeholder='اكتب ردك';const rb=el('button','رد على ولي الأمر',c);rb.onclick=async()=>{const v=rt.value.trim();if(!v)return say('اكتب الرد');rb.disabled=true;say('بيبعت…');for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){k.pm=v;save(k);rt.value='';rb.disabled=false;draw();return}}rb.disabled=false;say('الطالب ده مش موجود')};const x=el('button','امسح',c);x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد المسح؟';return}db.doc('inbox/'+d.id).delete().catch(()=>say('المسح فشل'))}})},()=>{$('inbox').textContent='الرسايل ما اتحملتش'})
+[...q.docs].sort((a,b)=>b.data().at-a.data().at).forEach(d=>{const m=d.data(),c=el('div','',box,'c');el('b',m.name,c);if(m.text)el('div',m.text,c).style.whiteSpace='pre-wrap';if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/')){const au=el('audio','',c);au.controls=true;au.src=m.audio;au.style.width='100%'}el('small',new Date(m.at).toLocaleString('ar-EG'),c);const rt=el('textarea','',c);rt.rows=2;rt.placeholder='اكتب ردك';const rb=el('button','رد على ولي الأمر',c);rb.onclick=async()=>{const v=rt.value.trim();if(!v)return say('اكتب الرد');rb.disabled=true;say('بيبعت…');for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){k.pm=v;save(k);rt.value='';rb.disabled=false;draw();return}}rb.disabled=false;say('الطالب ده مش موجود')};const vb=el('button','🎤 رد بصوتك',c);vb.onclick=async()=>{for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){const going=rec&&rec.code===k.code;await toggleRec(k);vb.textContent=!going&&rec?'⏹ وقف وابعت':'🎤 رد بصوتك';return}}say('الطالب ده مش موجود')};const x=el('button','امسح',c);x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد المسح؟';return}db.doc('inbox/'+d.id).delete().catch(()=>say('المسح فشل'))}})},()=>{$('inbox').textContent='الرسايل ما اتحملتش'})
 }catch(e){await firebase.auth().signOut();say('الصفحة دي للمدرس بس، أو التحميل فشل.')}};
 $('see').onclick=async()=>{
 const code=$('code').value.trim().toUpperCase();if(!code)return say('اكتب الكود');
-const{id,key}=await keys(code);unsub&&unsub();$('rep').replaceChildren();$('pm').hidden=true;$('pt').value='';say('بيدوّر…');
+const{id,key}=await keys(code);unsub&&unsub();if(prec&&prec.mr){prec.drop=1;prec.mr.stop()}$('rep').replaceChildren();$('pm').hidden=true;$('pt').value='';say('بيدوّر…');
 unsub=db.doc('reports/'+id).onSnapshot(async snap=>{
 const r=$('rep');r.replaceChildren();
 if(!snap.exists){$('pm').hidden=true;return say('مفيش تقرير بالكود ده')}
 try{const x=snap.data(),k=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(x.iv)},key,un(x.data))));
-r.replaceChildren();say('');$('pm').hidden=false;$('ps').onclick=()=>{const t=$('pt').value.trim();if(!t)return say('اكتب الرسالة');$('ps').disabled=true;say('بيبعت…');db.collection('inbox').add({rid:id,name:k.name.slice(0,100),text:t,at:Date.now()}).then(()=>{$('pt').value='';say('الرسالة وصلت للمدرس')}).catch(()=>say('الرسالة ما اتبعتتش، جرّب تاني')).finally(()=>{$('ps').disabled=false})};report(k,r);
+r.replaceChildren();say('');$('pm').hidden=false;$('pr').onclick=()=>parentRec(id,k.name);$('ps').onclick=()=>{const t=$('pt').value.trim();if(!t)return say('اكتب الرسالة');$('ps').disabled=true;say('بيبعت…');db.collection('inbox').add({rid:id,name:k.name.slice(0,100),text:t,at:Date.now()}).then(()=>{$('pt').value='';say('الرسالة وصلت للمدرس')}).catch(()=>say('الرسالة ما اتبعتتش، جرّب تاني')).finally(()=>{$('ps').disabled=false})};report(k,r);
 }catch(e){say('التقرير مش راضي يفتح')}},()=>say('التحميل فشل، جرّب تاني'))};
 (()=>{if(!window.firebase)return say('التحميل فشل، اتأكد من النت وافتح الصفحة تاني');
 firebase.initializeApp({apiKey:"AIzaSyBmWc5UhIbtAhF0H3pUqvw-sSuKSpHsiPM",authDomain:"mr-ahmed-elessawi.firebaseapp.com",projectId:"mr-ahmed-elessawi",appId:"1:658869924572:web:a1f14e38400cf48b7d3a19"});
