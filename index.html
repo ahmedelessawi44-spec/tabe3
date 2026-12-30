@@ -135,7 +135,7 @@ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('tabe3'
 const id=[...new Uint8Array(bits,0,16)].map(x=>x.toString(16).padStart(2,'0')).join('');
 return{id,key:await crypto.subtle.importKey('raw',bits.slice(32),'AES-GCM',false,['encrypt','decrypt'])}}
 function save(k){
-try{k.rank=rankRows(k.group||'');k.champs=champRows()}catch(e){}
+try{const mm=today().slice(0,7);k.rank=rankRows(k.group||'');k.rankM=mm;k.champs=champRows();k.champM=mm}catch(e){}
 const copy=JSON.parse(JSON.stringify(k));say('بيحفظ…');
 queue=queue.then(async()=>{
 await db.doc('roster/'+copy.code).set({j:JSON.stringify(copy)});
@@ -174,7 +174,7 @@ const FL={nos:'مش مذاكر',nhw:'ما عملش الواجب'};
 const dn=d=>new Date(d+'T12:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
 const sessions=k=>[...new Set([...Object.keys(k.days),...Object.keys(k.flags||{}),...Object.keys(k.log||{}),...(k.scores||[]).map(x=>x[2]).filter(Boolean)])].sort().reverse();
 const DL={lesson:'درس اليوم',hwt:'واجب اليوم',level:'المستوى',hw:'الواجب',bh:'السلوك',note:'ملاحظة'};
-const latest=(k,f)=>{const d=Object.keys(k.log||{}).sort().reverse().find(d=>k.log[d][f]);return d?k.log[d][f]:k[f]};
+const latest=(k,f)=>{const m=today().slice(0,7);const d=Object.keys(k.log||{}).filter(x=>x.startsWith(m)).sort().reverse().find(d=>k.log[d][f]);return d?k.log[d][f]:k[f]};
 const norm=t=>t.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\u064B-\u0652]/g,'').toLowerCase().trim();
 const line=(k,d)=>dn(d)+' : '+[ST[k.days[d]],...Object.keys((k.flags||{})[d]||{}).map(f=>FL[f]),...Object.entries(DL).map(([f,t])=>((k.log||{})[d]||{})[f]&&t+': '+k.log[d][f]),...(k.scores||[]).filter(x=>x[2]===d).map(([a,b])=>a+': '+b)].filter(Boolean).join(' — ');
 const WA='display:block;text-align:center;padding:9px;border-radius:8px;background:#146c43;color:#fff';
@@ -205,9 +205,10 @@ Object.keys(k.flags||{}).forEach(d=>{const f=k.flags[d]||{};if(!f.nhw&&!f.nos)t+
 return Math.round(t)};function scoreBox(k,month,parent){const v=score(k,month);if(v===null)return;const c=el('div','',parent,'c sec-green');el('div','📊 التزام ومستوى الطالب',c,'ch');
 el('div','النسبة: '+v+'%',c,'sec');if(v!==null){const i=el('i','',el('div','',c,'bar'));i.style.width=v+'%';if(v<50)i.style.background='#d9480f';else if(v<75)i.style.background='#f2b705'}el('small','عن شهر '+new Date(month+'-15').toLocaleDateString('ar-EG',{month:'long'}),c)}
 let champMode='own';
+const scOf=(x,m)=>sessions(x).some(d=>d.startsWith(m))?score(x,m):null;
 function champRows(){const m=today().slice(0,7);const gs=[...new Set(Object.values(kids).map(x=>x.group||''))];
-return gs.map(g=>{const list=Object.values(kids).filter(x=>(x.group||'')===g).map(x=>[x.name,score(x,m)]).filter(r=>r[1]!==null).sort((a,b)=>b[1]-a[1]);return list.length?[g,list[0][0],list[0][1]]:null}).filter(Boolean).sort((a,b)=>b[2]-a[2]).slice(0,40)}
-function rankRows(g){const m=today().slice(0,7);const list=Object.values(kids).filter(x=>(x.group||'')===(g||''));return list.map(x=>[x.name,score(x,m)]).filter(r=>r[1]!==null).sort((a,b)=>b[1]-a[1]).slice(0,60)}
+return gs.map(g=>{const list=Object.values(kids).filter(x=>(x.group||'')===g).map(x=>[x.name,scOf(x,m)]).filter(r=>r[1]!==null).sort((a,b)=>b[1]-a[1]);return list.length?[g,list[0][0],list[0][1]]:null}).filter(Boolean).sort((a,b)=>b[2]-a[2]).slice(0,40)}
+function rankRows(g){const m=today().slice(0,7);const list=Object.values(kids).filter(x=>(x.group||'')===(g||''));return list.map(x=>[x.name,scOf(x,m)]).filter(r=>r[1]!==null).sort((a,b)=>b[1]-a[1]).slice(0,60)}
 function autoRes(k,name,g,old){const l=k.results||[];k.results=[{name,mine:g,table:null},...l.filter(x=>x.name!==name)].slice(0,10)}
 const SECC={'📊':'sc-teal','💵':'sc-gold','📅':'sc-navy','🗓':'sc-navy','⚙️':'sc-grey','💾':'sc-grey','📩':'sc-purple','📤':'sc-purple','💬':'sc-purple','📜':'sc-purple','🎯':'sc-red','⭐':'sc-gold','👁':'sc-teal','📝':'sc-navy','📚':'sc-navy','🧾':'sc-gold','🔑':'sc-grey','👥':'sc-navy','✍️':'sc-teal','🖼':'sc-purple','🎤':'sc-purple'};
 function paintSecs(){window.__scI=-1;document.querySelectorAll('#panel details.c > summary').forEach(function(x){
@@ -269,9 +270,14 @@ const unpaid=mineAll.filter(k=>!(k.fees||{})[mNow2]);
 if(unpaid.length){el('div','اللي لسه ما دفعوش: '+unpaid.length,feeC);
 unpaid.forEach(k=>{const b=el('button','✓ '+k.name+' دفع',feeC,'soft');b.style.cssText='width:100%;margin:3px 0;text-align:right';b.onclick=()=>{k.fees=k.fees||{};k.fees[mNow2]=1;save(k);draw()}})}
 else el('div','الكل دفع الشهر ده ✓',feeC)
-const champ=(champRows().find(r=>r[0]===grp)||null);
-const chC=el('details','',f,'c');chC.open=true;el('summary','🏆 بطل المجموعة',chC);
-el('div',champ?(champ[1]+' — '+champ[2]+'%'):'لسه مفيش درجات مسجلة الشهر ده',chC,'sec');
+const mNow3=today().slice(0,7);
+const rkAll=Object.values(kids).filter(x=>(x.group||'')===grp).map(x=>[x.name,scOf(x,mNow3)]).sort((a,b)=>(b[1]===null?-1:b[1])-(a[1]===null?-1:a[1]));
+const champOne=rkAll.find(r=>r[1]!==null);
+const chC=el('details','',f,'c');chC.open=true;el('summary','🏆 بطل المجموعة وترتيب الطلاب',chC);
+el('div',champOne?('البطل: '+champOne[0]+' — '+champOne[1]+'%'):'لسه مفيش درجات مسجلة الشهر ده',chC,'sec');
+rkAll.forEach((r,i)=>{const row=el('div',(i+1)+'. '+r[0]+' — '+(r[1]===null?'لسه مفيش':r[1]+'%'),chC,'sec');if(r[1]!==null&&champOne&&r[0]===champOne[0]){row.style.fontWeight='bold';row.style.background='rgba(20,108,67,.15)';row.style.borderRadius='8px';row.style.padding='4px 8px'}});
+if(champOne){const champK=Object.values(kids).find(x=>(x.group||'')===grp&&x.name===champOne[0]);
+if(champK){const pz=el('input','',chC);pz.placeholder='🏆 جائزة البطل — اكتب اللي انت عايزه';pz.value=champK.prize||'';pz.onchange=()=>{champK.prize=pz.value.trim();save(champK);say('اتحفظت جائزة البطل')}}}
 const csel=el('select','',chC);csel.add(new Option('كل ولي أمر يشوف بطل مجموعته بس','own'));csel.add(new Option('يشوف أبطال كل المجموعات','all'));csel.value=champMode;
 csel.onchange=()=>{champMode=csel.value;try{db.doc('cfg/app').set({champ:champMode},{merge:true})}catch(e){}say('اتحفظ الاختيار')};
 }
@@ -451,9 +457,9 @@ if(!d.dataset.sure){d.dataset.sure=1;d.textContent='اضغط تاني للتأك
 queue=queue.then(async()=>{const{id}=await keys(k.code);for(const ph of [...(k.photos||[]),...(k.voices||[])])await db.doc('reports/'+id+'-'+ph.n).delete();await db.doc('reports/'+id).delete();await db.doc('roster/'+k.code).delete();delete kids[k.code];cur=null;if(!Object.values(kids).some(x=>gn(x)===grp))grp=null;draw()}).catch(()=>say('المسح فشل'))}}}
 function report(k,r){
 const card=(title,cls)=>{const c=el('div','',r,'c '+(cls||'sec-navy'));if(title)el('div',title,c,'ch');return c};
-if((k.rank||[]).length){const rc=card('🏅 ترتيب المجموعة','sec-gold');el('div','محسوب لوحده من تقييمات الشهر — بيتحدّث مع كل حصة',rc,'sec');k.rank.forEach((x,i)=>{const row=el('div',(i+1)+'. '+x[0]+' — '+x[1]+'%',rc,'sec');if(x[0]===k.name){row.style.fontWeight='bold';row.style.background='rgba(20,108,67,.15)';row.style.borderRadius='8px';row.style.padding='4px 8px'}});const myI=k.rank.findIndex(x=>x[0]===k.name);if(myI>=0)el('div','ترتيب ابنك: '+(myI+1)+' من '+k.rank.length,rc,'sec')}
+if((k.rank||[]).length&&k.rankM===today().slice(0,7)){const rc=card('🏅 ترتيب المجموعة','sec-gold');el('div','محسوب لوحده من تقييمات الشهر — بيتحدّث مع كل حصة',rc,'sec');k.rank.forEach((x,i)=>{const row=el('div',(i+1)+'. '+x[0]+' — '+x[1]+'%',rc,'sec');if(x[0]===k.name){row.style.fontWeight='bold';row.style.background='rgba(20,108,67,.15)';row.style.borderRadius='8px';row.style.padding='4px 8px'}});const myI=k.rank.findIndex(x=>x[0]===k.name);if(myI>=0)el('div','ترتيب ابنك: '+(myI+1)+' من '+k.rank.length,rc,'sec')}
 if(k.prize){const pc=card('🏆 جائزة البطل','sec-gold');el('div',k.prize,pc,'msg')}
-const chs=Array.isArray(k.champs)?k.champs:[];
+const chs=(k.champM===today().slice(0,7)&&Array.isArray(k.champs))?k.champs:[];
 if(chs.length){const cc=card('🏆 بطل المجموعة','sec-gold');
 if(champMode==='all'){el('div','أبطال كل المجموعات',cc,'sec');chs.forEach(r=>el('div',r[0]+': '+r[1]+' — '+r[2]+'%',cc,'sec'))}
 else{const mn=chs.find(r=>r[0]===(k.group||''));if(mn)el('div',mn[1]+' — '+mn[2]+'%',cc,'msg');else cc.remove()}}
@@ -495,6 +501,15 @@ tb.forEach(([n,g],i)=>{const row=el('div',(i+1)+'. '+n+' — '+g,c,'sec');if(n==
 const ML={pm:'خاصة ليك',msg:'للمجموعة',all:'لكل أولياء الأمور'};
 const myMsgs=(k.msgs||[]).slice().sort((a,b)=>(b.at||0)-(a.at||0));
 if(myMsgs.length){const mc=card('📜 رسائل المدرس','sec-purple');const dd=el('details','',mc);el('summary','اعرض الرسائل ('+myMsgs.length+')',dd).style.cssText='cursor:pointer';myMsgs.forEach(x=>{const row=el('div','',dd,'sec');const hd=el('div',(ML[x.k]||'')+' — '+msgWhen(x.at).replace('اتبعتت ',''),row);hd.style.cssText='font-size:12px;opacity:.6';el('div',x.t,row,'msg')})}
+const latestIn=(kk,f,m)=>{const d=Object.keys(kk.log||{}).filter(x=>x.startsWith(m)).sort().reverse().find(x=>kk.log[x][f]);return d?kk.log[d][f]:null};
+const mlist=[...new Set(sessions(k).map(d=>d.slice(0,7)))].sort().reverse();
+if(mlist.length){const hc=card('📅 سجل الشهور','sec-teal');
+mlist.forEach(m=>{const pct=score(k,m),ms=sessions(k).filter(d=>d.startsWith(m));
+const pp=ms.filter(d=>k.days[d]==='P').length,ll=ms.filter(d=>k.days[d]==='L').length,aa=ms.filter(d=>k.days[d]==='A').length;
+const lv2=latestIn(k,'level',m),hw2=latestIn(k,'hw',m),bh2=latestIn(k,'bh',m);
+const line2=mn(m)+(m===today().slice(0,7)?' (الشهر الحالي)':'')+' — النسبة '+pct+'% · حضر '+pp+(ll?' · تأخر '+ll:'')+' · غاب '+aa;
+el('div',line2,hc,'sec');
+if(lv2||hw2||bh2)el('div','المستوى: '+(lv2||'تمام')+' · الواجب: '+(hw2||'كامل')+' · السلوك: '+(bh2||'تمام'),hc,'sec')})}
 if(mf.length){const list=card('📋 حصص الشهر يوم بيوم','sec-teal');const dd=el('details','',list);el('summary','اعرض أيام الشهر ('+mf.length+' حصة)',dd).style.cssText='cursor:pointer';mf.forEach(d=>{const x=el('div',line(k,d),dd,'sec');if(k.days[d]==='A'||(k.flags||{})[d])x.style.color='#d9480f'})}
 const MEAN={'المستوى':{'ممتاز':'جاوب صح على كل حاجة وفاهم الدرس كامل.','جيد جدًا':'فاهم الدرس كويس، وبيفوته تفصيلة صغيرة.','جيد':'فاهم الأساسيات، ومحتاج تدريب على الجزء الصعب.','محتاج متابعة':'محتاج إعادة شرح ومتابعة في البيت.','لسه ما اتحددش':'لسه ما اتقيّمش.'},'الواجب':{'بيعمل الواجب':'بيعمل الواجب كامل في وقته.','أحيانًا':'بيعمل الواجب ساعات وبينسى ساعات.','مش بيعمل الواجب':'مابيعملش الواجب، ومحتاج متابعة.','لسه ما اتحددش':'لسه ما اتقيّمش.'},'السلوك':{'ممتاز':'منتظم ومشارك ومش بيشوش.','كويس':'سلوكه كويس، وبيغلط غلطة صغيرة أحيانًا.','محتاج انتباه':'محتاج متابعة في الانتباه والانتظام.','لسه ما اتحددش':'لسه ما اتقيّمش.'}};
 const st=card('⭐ مستوى ابنك','sec-purple');
