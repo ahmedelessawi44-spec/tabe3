@@ -122,13 +122,13 @@ const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeri
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
 function score(k,month){
-const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,att=[],study=[],hw=[],ex=[],beh=[];
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,att=[],study=[],hw=[],beh=[];
 sessions(k).filter(d=>d.startsWith(month)).forEach(d=>{const st=k.days[d],fl=(k.flags||{})[d]||{},h=((k.log||{})[d]||{}).hw;
 const b=BH.indexOf(((k.log||{})[d]||{}).bh);if(b>0&&st!=='A')beh.push([0,1,.75,.25][b]);
 if(!st)return;att.push(st==='P'?1:st==='L'?.5:0);if(st==='A')return;
 study.push(fl.nos?0:1);if(fl.nhw)hw.push(0);else if(HW.indexOf(h)>0)hw.push([0,1,.5,0][HW.indexOf(h)])});
-(k.scores||[]).filter(x=>(x[2]||'').startsWith(month)).forEach(x=>{const m=x[1].replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).match(/^\s*([\d.]+)\s*(?:من|\/)\s*([\d.]+)\s*$/);if(m&&+m[2]>0)ex.push(Math.min(1,m[1]/m[2]))});
-const parts=[[avg(att),30],[avg(study),20],[avg(hw),20],[avg(ex),20],[avg(beh),10]].filter(x=>x[0]!==null);
+
+const parts=[[avg(att),30],[avg(study),20],[avg(hw),20],[avg(beh),10]].filter(x=>x[0]!==null);
 return parts.length?Math.round(parts.reduce((a,[v,w])=>a+v*w,0)*100/parts.reduce((a,x)=>a+x[1],0)):null}
 function scoreBox(k,month,parent){const v=score(k,month),c=el('div','',parent,'c');el('b','📊 التزام ومستوى الطالب: '+(v===null?'لسه مفيش بيانات':v+'%'),c);if(v!==null){const i=el('i','',el('div','',c,'bar'));i.style.width=v+'%';if(v<50)i.style.background='#d9480f';else if(v<75)i.style.background='#f2b705'}el('small','عن شهر '+new Date(month+'-15').toLocaleDateString('ar-EG',{month:'long'}),c)}
 function autoRes(k,name,g,old){const l=k.results||[],prev=l.find(x=>x.name===name);k.results=[{name,mine:g,table:prev&&prev.table?prev.table.map(r=>r[0]===k.name?[r[0],g]:r):null},...l.filter(x=>x.name!==name&&x.name!==old)].slice(0,10)}
