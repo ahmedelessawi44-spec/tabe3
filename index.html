@@ -94,10 +94,27 @@ button[data-sure="1"]{background:#b45309!important}
 </section>
 <div id="tst" role="status" aria-live="polite"></div>
 </main>
-<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js"></script>
 <script>
+(function(){var h=document.getElementById('home'),m=document.getElementById('msg');if(h)h.hidden=false;if(m)m.textContent='';})();
+</script>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+<script>
+window.__fbReady=new Promise(function(res){
+var base=['https://www.gstatic.com/firebasejs/13.5.1/','https://cdn.jsdelivr.net/npm/firebase@13.5.1/'];
+var f=['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'],n=0,fin=0;
+function done(){if(fin)return;if(++n===3){fin=1;res()}}
+f.forEach(function(x){
+ var a=document.createElement('script');a.async=false;a.src=base[0]+x;
+ a.onload=done;
+ a.onerror=function(){var b=document.createElement('script');b.async=false;b.src=base[1]+x;b.onload=done;b.onerror=done;document.head.appendChild(b)};
+ document.head.appendChild(a)});
+setTimeout(function(){if(!fin){fin=1;res()}},8000);
+});
+</script>
+<script>
+window.__fbReady.then(function(){
 const $=i=>document.getElementById(i);
 function toast(t){try{const n=$('tst');if(!n)return;if(/…$/.test(t))return;n.textContent=t;n.classList.add('on');
 clearTimeout(toast._t);toast._t=setTimeout(()=>n.classList.remove('on'),1700)}catch(e){}}
@@ -482,10 +499,12 @@ $('nmany').value='';if(g){grp=g;$('gp').value=g}
 draw();say('اتضاف '+n+' طالب — كل واحد له كود لوحده')};
 $('teach').onclick=async()=>{
 say('لحظة…');
+try{const c=localStorage.getItem('rosterCache');if(c){kids=JSON.parse(c);$('home').hidden=true;$('panel').hidden=false;draw()}}catch(e){}
 if(!firebase.auth().currentUser){try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){return say('الدخول ما تمش. افتح اللينك من Chrome وجرّب تاني.')}}
 try{await db.doc('roster/_check').set({t:1});
 const q=await db.collection('roster').get();
 q.docs.forEach(d=>{if(d.id!=='_check')kids[d.id]=JSON.parse(d.data().j)});
+try{localStorage.setItem('rosterCache',JSON.stringify(kids))}catch(e){}
 $('home').hidden=true;$('panel').hidden=false;say('');draw();
 db.collection('inbox').onSnapshot(q=>{const box=$('inbox');box.replaceChildren();if(!q.docs.length)box.textContent='مفيش رسايل';
 [...q.docs].sort((a,b)=>b.data().at-a.data().at).forEach(d=>{const m=d.data(),c=el('div','',box,'c');el('b',m.name,c);if(m.text)el('div',m.text,c).style.whiteSpace='pre-wrap';if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/')){const au=el('audio','',c);au.controls=true;au.src=m.audio;au.style.width='100%'}el('small',new Date(m.at).toLocaleString('ar-EG'),c);const rt=el('textarea','',c);rt.rows=2;rt.placeholder='اكتب ردك';const rb=el('button','رد على ولي الأمر',c);rb.onclick=async()=>{const v=rt.value.trim();if(!v)return say('اكتب الرد');rb.disabled=true;say('بيبعت…');for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){k.pm=v;save(k);rt.value='';rb.disabled=false;draw();return}}rb.disabled=false;say('الطالب ده مش موجود')};const vb=el('button','🎤 رد بصوتك',c);vb.onclick=async()=>{for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){const going=rec&&rec.code===k.code;await toggleRec(k);vb.textContent=!going&&rec?'⏹ وقف وابعت':'🎤 رد بصوتك';return}}say('الطالب ده مش موجود')};const x=el('button','امسح',c);x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد المسح؟';return}db.doc('inbox/'+d.id).delete().catch(()=>say('المسح فشل'))}})},()=>{$('inbox').textContent='الرسايل ما اتحملتش'})
@@ -499,7 +518,7 @@ if(!snap.exists){$('pm').hidden=true;return say('مفيش تقرير بالكو�
 try{const x=snap.data(),k=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(x.iv)},key,un(x.data))));
 r.replaceChildren();say('');$('pm').hidden=false;$('pr').onclick=()=>parentRec(id,k.name);$('ps').onclick=()=>{const t=$('pt').value.trim();if(!t)return say('اكتب الرسالة');$('ps').disabled=true;say('بيبعت…');db.collection('inbox').add({rid:id,name:k.name.slice(0,100),text:t,at:Date.now()}).then(()=>{$('pt').value='';say('الرسالة وصلت للمدرس')}).catch(()=>say('الرسالة ما اتبعتتش، جرّب تاني')).finally(()=>{$('ps').disabled=false})};report(k,r);
 }catch(e){say('التقرير مش راضي يفتح')}},()=>say('التحميل فشل، جرّب تاني'))};
-(()=>{if(!window.firebase)return say('التحميل فشل، اتأكد من النت وافتح الصفحة تاني');
+(()=>{if(!window.firebase)return say('محتاج نت مرة واحدة علشان يفتح. اتأكد من النت وحدّث الصفحة');
 firebase.initializeApp({apiKey:"AIzaSyBmWc5UhIbtAhF0H3pUqvw-sSuKSpHsiPM",authDomain:"mr-ahmed-elessawi.firebaseapp.com",projectId:"mr-ahmed-elessawi",appId:"1:658869924572:web:a1f14e38400cf48b7d3a19"});
 db=firebase.firestore();
 $('home').hidden=false;say('');
@@ -510,6 +529,7 @@ if(location.hash==='#teacher'){document.querySelector('#home .c').hidden=true;co
 onhashchange=()=>location.reload();
 const openFromHash=()=>{const h=(location.hash||'').replace('#','').trim().toUpperCase();if(/^[A-Z2-9]{8}$/.test(h)){const c=$('code');if(!c)return;c.value=h;const b=$('see');if(b&&window.firebase)b.click()}};
 openFromHash();
+});
 </script>
 </body>
 </html>
