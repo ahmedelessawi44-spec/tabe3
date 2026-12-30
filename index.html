@@ -79,7 +79,7 @@ const{id,key}=await keys(copy.code),iv=crypto.getRandomValues(new Uint8Array(12)
 const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({...copy,phone:undefined})));
 await db.doc('reports/'+id).set({iv:b64(iv),data:b64(data)});say('اتحفظ')
 }).catch(()=>say('الحفظ فشل، جرّب تاني'))}
-let grp=null,cur=null,picked=null,schOpen=false;
+let grp=null,cur=null,picked=null,schOpen=false,moving=null;
 let rec=null,prec=null;
 async function parentRec(rid,name){const b=$('pr');if(prec){if(prec.mr)prec.mr.stop();return}const cur=prec={};
 try{const stream=await navigator.mediaDevices.getUserMedia({audio:true}),mr=new MediaRecorder(stream,{audioBitsPerSecond:24000}),parts=[];
@@ -118,7 +118,8 @@ const allMsg=()=>(Object.values(kids).find(x=>x.all)||{}).all||'';
 const groupMsg=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.msg)||{}).msg||'';
 const WD=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
-const schText=c=>c&&(c.d.length||c.t)?'🕒 '+[c.d.map(i=>WD[i]).join(' و'),c.t&&new Date('2000-01-01T'+c.t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})].filter(Boolean).join(' — '):'';
+const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
+const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
 function score(k,month){
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,att=[],study=[],hw=[],ex=[],beh=[];
@@ -130,6 +131,7 @@ study.push(fl.nos?0:1);if(fl.nhw)hw.push(0);else if(HW.indexOf(h)>0)hw.push([0,1
 const parts=[[avg(att),30],[avg(study),20],[avg(hw),20],[avg(ex),20],[avg(beh),10]].filter(x=>x[0]!==null);
 return parts.length?Math.round(parts.reduce((a,[v,w])=>a+v*w,0)*100/parts.reduce((a,x)=>a+x[1],0)):null}
 function scoreBox(k,month,parent){const v=score(k,month),c=el('div','',parent,'c');el('b','📊 التزام ومستوى الطالب: '+(v===null?'لسه مفيش بيانات':v+'%'),c);if(v!==null){const i=el('i','',el('div','',c,'bar'));i.style.width=v+'%';if(v<50)i.style.background='#d9480f';else if(v<75)i.style.background='#f2b705'}el('small','عن شهر '+new Date(month+'-15').toLocaleDateString('ar-EG',{month:'long'}),c)}
+function autoRes(k,name,g,old){const l=k.results||[],prev=l.find(x=>x.name===name);k.results=[{name,mine:g,table:prev&&prev.table?prev.table.map(r=>r[0]===k.name?[r[0],g]:r):null},...l.filter(x=>x.name!==name&&x.name!==old)].slice(0,10)}
 function draw(){
 const f=$('filter'),L=$('list'),all=Object.values(kids),gn=k=>k.group||'من غير مجموعة';
 if(!picked)sel=today();else sel=picked;
@@ -169,10 +171,9 @@ const wa=el('a','ابعتها على واتساب',box);wa.target='_blank';wa.re
 const link=()=>{wa.href='https://wa.me/?text='+encodeURIComponent(gm.value.trim())};gm.oninput=link;link();
 const mine=all.filter(k=>gn(k)===grp).sort(order);
 const sb=el('details','',f,'c');el('summary','🕒 معاد المجموعة (أيام الحصة والساعة)',sb);sb.open=schOpen;sb.ontoggle=()=>{schOpen=sb.open};const old=(mine.find(k=>k.sch)||{}).sch||{d:[],t:''};
-const boxes=[6,0,1,2,3,4,5].map(i=>{const lb=el('label','',sb);lb.style.display='block';const c=el('input','',lb);c.type='checkbox';c.style.width='auto';c.checked=old.d.includes(i);lb.append(' '+WD[i]);return[i,c]});
-const tm=el('input','',sb);tm.type='time';tm.value=old.t;tm.setAttribute('aria-label','ساعة الحصة');
-const saveSch=()=>{const v={d:boxes.filter(x=>x[1].checked).map(x=>x[0]),t:tm.value};mine.forEach(k=>{k.sch=v;save(k)});schOpen=true;draw()};
-tm.onchange=saveSch;boxes.forEach(x=>x[1].onchange=saveSch);
+const boxes=[6,0,1,2,3,4,5].map(i=>{const row=el('div','',sb,'r'),lb=el('label','',row);lb.style.flex='1';const c=el('input','',lb);c.type='checkbox';c.style.width='auto';c.checked=old.d.includes(i);lb.append(' '+WD[i]);const t=el('input','',row);t.type='time';t.style.width='9em';t.value=c.checked?(old.ts||{})[i]||old.t:'';t.setAttribute('aria-label','ساعة حصة '+WD[i]);return[i,c,t]});
+const saveSch=()=>{const on=boxes.filter(x=>x[1].checked),v={d:on.map(x=>x[0]),t:'',ts:Object.fromEntries(on.map(x=>[x[0],x[2].value]))};mine.forEach(k=>{k.sch=v;save(k)});schOpen=true};
+boxes.forEach(x=>{x[2].onchange=()=>{if(x[2].value)x[1].checked=true;saveSch()};x[1].onchange=()=>{saveSch();draw()}});
 const les=el('div','',f,'c');el('b','📘 درس وواجب يوم '+dn(sel),les);
 const field=(key,ph)=>{const t=el('input','',les);t.placeholder=ph;t.setAttribute('aria-label',ph);t.value=(mine.map(k=>((k.log||{})[sel]||{})[key]).find(Boolean))||'';return t};
 const li=field('lesson','درس اليوم'),hi=field('hwt','واجب اليوم');
@@ -180,10 +181,32 @@ li.onchange=hi.onchange=()=>{const day=sel,v={lesson:li.value.trim(),hwt:hi.valu
 const gr=el('details','',f,'c');el('summary','🏆 سجّل امتحان للمجموعة كلها',gr);
 const ex=el('input','',gr);ex.placeholder='اسم الامتحان';const mx=el('input','',gr);mx.placeholder='الدرجة النهائية (مثال: 20)';mx.inputMode='decimal';
 const marks=mine.map(k=>{const row=el('div','',gr,'r');el('span',k.name,row).style.flex='1';const t=el('input','',row);t.inputMode='decimal';t.style.width='6em';t.setAttribute('aria-label','درجة '+k.name);return[k,t]});
-let last='';const saveMarks=list=>{const day=sel,a=ex.value.trim(),m=mx.value.trim();if(!a||!m)return say('اكتب اسم الامتحان والدرجة النهائية علشان الدرجات تتحفظ');list.filter(([,t])=>t.value.trim()).forEach(([k,t])=>{k.scores=[...(k.scores||[]).filter(x=>x[0]!==a&&x[0]!==last),[a,t.value.trim()+' من '+m,day]];save(k)})};
+let last='';const saveMarks=list=>{const day=sel,a=ex.value.trim(),m=mx.value.trim();if(!a||!m)return say('اكتب اسم الامتحان والدرجة النهائية علشان الدرجات تتحفظ');list.filter(([,t])=>t.value.trim()).forEach(([k,t])=>{k.scores=[...(k.scores||[]).filter(x=>x[0]!==a&&x[0]!==last),[a,t.value.trim()+' من '+m,day]];autoRes(k,a,t.value.trim()+' من '+m,last);save(k)})};
 ex.onchange=mx.onchange=()=>{saveMarks(marks);if(ex.value.trim()&&mx.value.trim())last=ex.value.trim()};
 marks.forEach(x=>x[1].onchange=()=>{saveMarks([x]);last=ex.value.trim()});
-mine.forEach((k,i)=>item(k,i));return}
+const pb=el('details','',f,'c');el('summary','📢 ابعت نتيجة امتحان لأولياء الأمور',pb);
+const xs=el('select','',pb);xs.setAttribute('aria-label','الامتحان');
+const fillX=()=>{const v=xs.value;xs.replaceChildren();xs.add(new Option('اختار الامتحان',''));[...new Set(mine.flatMap(k=>(k.scores||[]).map(x=>x[0])))].forEach(n=>xs.add(new Option(n)));xs.value=v};fillX();pb.ontoggle=fillX;xs.onfocus=fillX;
+const who=el('select','',pb);who.setAttribute('aria-label','مين يشوف الدرجات');who.add(new Option('كل ولي أمر يشوف درجة ابنه بس','own'));who.add(new Option('الكل يشوف درجات كل المجموعة','all'));
+const send=el('button','ابعت النتيجة',pb),share=el('a','',pb);
+who.onchange=xs.onchange=()=>{delete send.dataset.sure;send.textContent='ابعت النتيجة';share.textContent=''};
+send.onclick=()=>{const name=xs.value;if(!name)return say('اختار الامتحان الأول');const pub=who.value==='all';
+if(pub&&!send.dataset.sure){send.dataset.sure=1;send.textContent='أسماء ودرجات الكل هتظهر لكل أولياء الأمور — اضغط تاني';return}
+const table=mine.map(k=>[k.name,((k.scores||[]).find(x=>x[0]===name)||[])[1]]).filter(x=>x[1]);
+mine.forEach(k=>{const g=((k.scores||[]).find(x=>x[0]===name)||[])[1];const rest=(k.results||[]).filter(x=>x.name!==name);k.results=[{name,mine:g||'',table:pub?table:null},...rest].slice(0,10);save(k)});
+say('النتيجة ظهرت في تقارير المجموعة');delete send.dataset.sure;send.textContent='ابعت النتيجة';
+share.textContent='ابعتها على جروب الواتساب';share.target='_blank';share.href='https://wa.me/?text='+encodeURIComponent('🏆 نتيجة '+name+'\n'+(pub?table.map(x=>x[0]+': '+x[1]).join('\n'):'النتيجة ظهرت، كل ولي أمر يدخل بالكود يشوف درجة ابنه'))};
+if(moving&&moving.grp!==grp)moving=null;
+if(!moving){el('button','🔁 انقل كذا طالب',L).onclick=()=>{moving={grp,ids:new Set()};draw()};mine.forEach((k,i)=>item(k,i));return}
+const ids=moving.ids;el('b','دوس على الطلاب اللي هتنقلهم',L);
+const go=el('button','',null||L),dest=el('div','',L,'c');dest.hidden=true;
+const label=()=>{go.textContent='نقل المحددين ('+ids.size+')'};label();
+el('button','إلغاء',L).onclick=()=>{moving=null;draw()};
+mine.forEach(k=>{const b=el('button','',L,'group'),t=()=>{b.textContent=(ids.has(k.code)?'✅ ':'⬜ ')+k.name};t();b.onclick=()=>{ids.has(k.code)?ids.delete(k.code):ids.add(k.code);t();label()}});
+const moveTo=v=>{if(!ids.size)return say('حدد طالب واحد على الأقل');const msg=groupMsg(v),sch=groupSch(v),list=mine.filter(k=>ids.has(k.code));list.forEach(k=>{k.msg=msg;k.sch=sch;k.group=v;save(k)});moving=null;draw();say('اتنقل '+list.length+' طالب لـ '+(v||'من غير مجموعة'))};
+go.onclick=()=>{if(!ids.size)return say('حدد طالب واحد على الأقل');dest.hidden=false;dest.scrollIntoView&&dest.scrollIntoView()};
+el('b','انقلهم على فين؟',dest);[...new Set(all.map(gn))].filter(g=>g!==grp).forEach(g=>{el('button','👥 '+g,dest,'group').onclick=()=>moveTo(g==='من غير مجموعة'?'':g)});
+const ng=el('input','',dest);ng.placeholder='أو اسم مجموعة جديدة';el('button','انقل للمجموعة الجديدة',dest).onclick=()=>{const v=ng.value.trim();if(v&&v!==grp&&v!=='من غير مجموعة')moveTo(v)};return}
 {const k=kids[cur];
 scoreBox(k,sel.slice(0,7),L);
 const c=el('div','',L,'c st');
@@ -196,8 +219,9 @@ ph.onchange=()=>{k.phone=ph.value.trim();save(k)};
 pw.onclick=e=>{let n=ph.value.replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).replace(/\D/g,'').replace(/^00/,'');if(n.startsWith('01'))n='2'+n;if(n.length<11){e.preventDefault();return say('اكتب رقم ولي الأمر صح')}const ds=Object.entries(k.days).sort().reverse();pw.href='https://wa.me/'+n+'?text='+encodeURIComponent([k.all,k.msg,k.pm,'تقرير الطالب: '+k.name,score(k,today().slice(0,7))!==null&&'التزام ومستوى الطالب: '+score(k,today().slice(0,7))+'%','المستوى: '+latest(k,'level'),latest(k,'note')&&'ملاحظة المدرس: '+latest(k,'note'),...(k.scores||[]).map(([a,b])=>'امتحان '+a+' : '+b),'حضر '+count(ds,'P')+' ومتأخر '+count(ds,'L')+' وغاب '+count(ds,'A'),...sessions(k).filter(d=>d.startsWith(today().slice(0,7))).map(d=>line(k,d))].filter(Boolean).join('\n'))};
 el('div','كود ولي الأمر: '+k.code,c);
 const ni=el('input','',c);ni.value=k.name;ni.setAttribute('aria-label','اسم الطالب');ni.onchange=()=>{const v=ni.value.trim();if(v){k.name=v;save(k);draw()}};
-const mg=el('input','',c);mg.value=k.group||'';mg.placeholder='اسم المجموعة';mg.setAttribute('aria-label','مجموعة الطالب');mg.setAttribute('list','groups');
-const dl=el('datalist','',c);dl.id='groups';[...new Set(all.map(x=>x.group).filter(Boolean))].forEach(g=>dl.append(new Option(g)));
+el('div','🔁 نقل الطالب لمجموعة تانية (بنفس الكود)',c,'sec');
+const ms=el('select','',c);ms.setAttribute('aria-label','المجموعات الموجودة');ms.add(new Option('اختار المجموعة',''));[...new Set(all.map(x=>x.group).filter(g=>g&&g!==k.group))].forEach(g=>ms.add(new Option(g)));
+const mg=el('input','',c);ms.onchange=()=>{mg.value=ms.value};mg.value=k.group||'';mg.placeholder='أو اكتب اسم مجموعة جديدة';mg.setAttribute('aria-label','مجموعة الطالب');
 el('button','انقل للمجموعة دي',c).onclick=()=>{const v=mg.value.trim().replace('من غير مجموعة','');if(v===(k.group||''))return;k.msg=groupMsg(v);k.sch=groupSch(v);k.group=v;save(k);grp=gn(k);$('gp').value=grp;draw()};
 const setDay=(key,v)=>{const day=sel;k.log=k.log||{};const x=k.log[day]=k.log[day]||{};if(v)x[key]=v;else delete x[key];if(!Object.keys(x).length)delete k.log[day];save(k)};
 const dayVal=key=>((k.log||{})[sel]||{})[key]||'';
@@ -207,7 +231,7 @@ el('div','رسالة خاصة لولي الأمر ده',c,'sec');const pm=el('te
 el('button','ابعت الرسالة',c).onclick=()=>{k.pm=pm.value.trim();save(k)};
 const n=el('input','',c);n.placeholder='ملاحظة اليوم ده لولي الأمر';n.value=dayVal('note');n.onchange=()=>setDay('note',n.value.trim());
 el('div','درجات الامتحانات',c,'sec');const en=el('input','',c);en.placeholder='اسم الامتحان';const sc=el('input','',c);sc.placeholder='الدرجة (مثال: 18 من 20)';
-en.onchange=sc.onchange=()=>{const a=en.value.trim(),b=sc.value.trim();if(!a||!b)return;k.scores=[...(k.scores||[]).filter(x=>x[0]!==a),[a,b,sel]];save(k);draw()};
+en.onchange=sc.onchange=()=>{const a=en.value.trim(),b=sc.value.trim();if(!a||!b)return;k.scores=[...(k.scores||[]).filter(x=>x[0]!==a),[a,b,sel]];autoRes(k,a,b);save(k);draw()};
 (k.scores||[]).forEach(([a,b])=>{const sr=el('div','',c,'r');el('span',a+' : '+b,sr).style.flex='1';const x=el('button','امسح',sr);x.style.width='7em';x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد؟';return}k.scores=k.scores.filter(y=>y[0]!==a);save(k);draw()}});
 el('div','🎤 رسالة صوتية لولي الأمر',c,'sec');const on=rec&&rec.code===k.code,rb=el('button',on?'⏹ وقف وابعت':'🎤 ابدأ التسجيل',c);if(on)rb.style.background='#a4441c';rb.onclick=()=>toggleRec(k);
 (k.voices||[]).forEach(v=>{voiceView(k.code,v,c);const x=el('button','امسح التسجيل ده',c);x.style.background='#5b6b85';x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='اضغط تاني للتأكيد';return}queue=queue.then(async()=>{const{id}=await keys(k.code);await db.doc('reports/'+id+'-'+v.n).delete();k.voices=k.voices.filter(y=>y.n!==v.n);save(k);draw()}).catch(()=>say('المسح فشل'))}});
@@ -223,6 +247,7 @@ const days=Object.entries(k.days).sort().reverse();
 const ses=sessions(k);if(ses.length)el('div','آخر حصة — '+line(k,ses[0]),head);
 if(schText(k.sch))el('div','معاد الحصة: '+schText(k.sch),head);
 scoreBox(k,today().slice(0,7),r);
+(k.results||[]).forEach(x=>{const c=card('🏆 نتيجة '+x.name);el('div','درجة ابنك: '+(x.mine||'مفيش درجة متسجلة'),c,'msg');(x.table||[]).forEach(([n,g])=>el('div',n+': '+g,c))});
 const dc=card('📅 اختار أي يوم تشوفه'),di=el('input','',dc),out=el('div','',dc,'msg');di.type='date';di.max=today();di.value=ses[0]||today();di.setAttribute('aria-label','التقويم');
 const show=()=>{out.textContent=ses.includes(di.value)?line(k,di.value).split(' — ').join('\n'):'مفيش حاجة متسجلة في اليوم ده'};di.onchange=show;show();
 [['📢 رسالة خاصة من المدرس',k.pm],['👥 رسالة للمجموعة',k.msg],['📣 رسالة لكل أولياء الأمور',k.all]].forEach(([t,m])=>{if(m)el('div',m,card(t),'msg')});
