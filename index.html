@@ -18,7 +18,14 @@ main{max-width:600px;margin:auto;padding:16px}
 h1{color:var(--main);background:var(--card);border-radius:10px;padding:10px;text-align:center}
 input,select,button{font:inherit;width:100%;padding:9px;margin:4px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 button{background:var(--main);color:#fff;cursor:pointer}
-.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:16px 0;box-shadow:0 1px 3px #0000000d}
+.ch{display:block;color:#fff;font-weight:bold;font-size:15px;padding:9px 12px;border-radius:10px;margin:-6px -6px 12px -6px}
+.sec-navy{border-color:#1d4e89}.sec-navy .ch{background:#1d4e89}
+.sec-green{border-color:#2e9e62}.sec-green .ch{background:#2e9e62}
+.sec-gold{border-color:#c98a1e}.sec-gold .ch{background:#c98a1e}
+.sec-purple{border-color:#6b4fa0}.sec-purple .ch{background:#6b4fa0}
+.sec-teal{border-color:#1f8a8a}.sec-teal .ch{background:#1f8a8a}
+.sec-orange{border-color:#d9480f}.sec-orange .ch{background:#d9480f}
 .r{display:flex;gap:6px}
 .on{outline:3px solid #f2b705}
 [hidden]{display:none!important}
@@ -33,6 +40,12 @@ button{background:var(--main);color:#fff;cursor:pointer}
 .bar i{display:block;height:100%;background:#2e9e62}
 .msg{white-space:pre-wrap}
 textarea{font:inherit;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+
+#tst{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(10px);background:#1d4e89;color:#fff;
+padding:11px 20px;border-radius:999px;font:600 15px/1 Tahoma,sans-serif;box-shadow:0 8px 24px #0004;opacity:0;
+transition:opacity .22s,transform .22s;pointer-events:none;z-index:9999;max-width:88vw;text-align:center}
+#tst.on{opacity:1;transform:translateX(-50%) translateY(0)}
+button[data-sure="1"]{background:#b45309!important}
 </style>
 </head>
 <body>
@@ -56,12 +69,20 @@ textarea{font:inherit;width:100%;padding:9px;border:1px solid var(--line);border
 <div id="filter"></div>
 <div id="list"></div>
 </section>
+<div id="tst" role="status" aria-live="polite"></div>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js"></script>
 <script>
-const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
+const $=i=>document.getElementById(i);
+function toast(t){try{const n=$('tst');if(!n)return;if(/…$/.test(t))return;n.textContent=t;n.classList.add('on');
+clearTimeout(toast._t);toast._t=setTimeout(()=>n.classList.remove('on'),1700)}catch(e){}}
+function confirmRepeat(btn,label,fn){
+if(btn.dataset.sure!=='1'){btn.dataset.sure='1';btn.dataset.lbl=btn.textContent;btn.textContent='⚠️ '+label;
+setTimeout(()=>{if(btn.dataset.sure==='1'){btn.dataset.sure='0';btn.textContent=btn.dataset.lbl||btn.textContent}},6000);return}
+btn.dataset.sure='0';btn.textContent=btn.dataset.lbl||btn.textContent;fn()}
+const say=t=>{$('msg').textContent=t;toast(t)};
 const LV=['لسه ما اتحددش','ممتاز','جيد جدًا','جيد','محتاج متابعة'];
 let db,kids={},unsub,queue=Promise.resolve();
 const el=(tag,text,parent,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent&&parent.append(e);return e};
@@ -130,8 +151,9 @@ study.push(fl.nos?0:1);if(fl.nhw)hw.push(0);else if(HW.indexOf(h)>0)hw.push([0,1
 
 const parts=[[avg(att),30],[avg(study),20],[avg(hw),20],[avg(beh),10]].filter(x=>x[0]!==null);
 return parts.length?Math.round(parts.reduce((a,[v,w])=>a+v*w,0)*100/parts.reduce((a,x)=>a+x[1],0)):null}
-function scoreBox(k,month,parent){const v=score(k,month),c=el('div','',parent,'c');el('b','📊 التزام ومستوى الطالب: '+(v===null?'لسه مفيش بيانات':v+'%'),c);if(v!==null){const i=el('i','',el('div','',c,'bar'));i.style.width=v+'%';if(v<50)i.style.background='#d9480f';else if(v<75)i.style.background='#f2b705'}el('small','عن شهر '+new Date(month+'-15').toLocaleDateString('ar-EG',{month:'long'}),c)}
-function autoRes(k,name,g,old){const l=k.results||[],prev=l.find(x=>x.name===name);k.results=[{name,mine:g,table:prev&&prev.table?prev.table.map(r=>r[0]===k.name?[r[0],g]:r):null},...l.filter(x=>x.name!==name&&x.name!==old)].slice(0,10)}
+function scoreBox(k,month,parent){const v=score(k,month);if(v===null)return;const c=el('div','',parent,'c sec-green');el('div','📊 التزام ومستوى الطالب',c,'ch');
+el('div','النسبة: '+v+'%',c,'sec');if(v!==null){const i=el('i','',el('div','',c,'bar'));i.style.width=v+'%';if(v<50)i.style.background='#d9480f';else if(v<75)i.style.background='#f2b705'}el('small','عن شهر '+new Date(month+'-15').toLocaleDateString('ar-EG',{month:'long'}),c)}
+function autoRes(k,name,g,old){const l=k.results||[],prev=l.find(x=>x.name===name);k.results=[{name,mine:g,table:prev&&prev.table?prev.table.map(r=>r[0]===k.name?[r[0],g]:r):null},...l.filter(x=>x.name!==name)].slice(0,10)}
 function draw(){
 const f=$('filter'),L=$('list'),all=Object.values(kids),gn=k=>k.group||'من غير مجموعة';
 if(!picked)sel=today();else sel=picked;
@@ -163,10 +185,50 @@ const bad=fl.nos||fl.nhw||(x.level&&x.level!==LV[1])||(x.hw&&x.hw!==HW[1])||(x.b
 if(!bad)[['level',LV[1]],['hw',HW[1]],['bh',BH[1]]].forEach(([a,b])=>{if(!x[a]){x[a]=b;ch=true}});
 if(!Object.keys(x).length)delete k.log[day];
 if(ch)save(k)});draw()};
+const rep=el('details','',f,'c');el('summary','📋 تقرير الحصة — غياب ومتابعة',rep);
+const gpList=all.filter(k=>gn(k)===grp);
+const presL=gpList.filter(k=>k.days[sel]==='P'||k.days[sel]==='L'),absL=gpList.filter(k=>k.days[sel]==='A'),lateL=gpList.filter(k=>k.days[sel]==='L');
+const watchL=gpList.filter(k=>{const x=((k.log||{})[sel])||{};const fl=((k.flags||{})[sel])||{};return x.level===LV[4]||x.hw===HW[3]||fl.nos});
+if(!gpList.length)el('div','مفيش طلاب في المجموعة دي',rep);
+else{
+el('div','حاضر: '+presL.length+' — غايب: '+absL.length+' — متأخر: '+lateL.length,rep);
+if(absL.length){const d=el('div','الغايبين: '+absL.map(k=>k.name).join('، '),rep);d.style.whiteSpace='pre-wrap'}
+if(watchL.length){const d=el('div','محتاجين متابعة: '+watchL.map(k=>k.name).join('، '),rep);d.style.whiteSpace='pre-wrap'}
+if(!presL.length&&!absL.length)el('div','لسه محددتش حضور النهارده',rep);
+else if(!absL.length&&!watchL.length)el('div','كل الطلاب حضورهم تمام النهارده 👌',rep);
+const repTxt=()=>'📋 تقرير حصة '+grp+' — '+dn(sel)+'\nحاضر: '+presL.length+' | غايب: '+absL.length+' | متأخر: '+lateL.length+(absL.length?'\nالغايبين: '+absL.map(k=>k.name).join('، '):'')+(watchL.length?'\nمحتاجين متابعة: '+watchL.map(k=>k.name).join('، '):'');
+const waRep=el('a','ابعتها على واتساب',rep);waRep.target='_blank';waRep.rel='noopener';
+waRep.style.cssText='display:block;text-align:center;padding:9px;border-radius:8px;background:#146c43;color:#fff;margin-top:8px';
+waRep.href='https://wa.me/?text='+encodeURIComponent(repTxt());
+}
+const waNum=p=>{let n=String(p||'').replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).replace(/\D/g,'');if(n.startsWith('01'))n='2'+n;return n};
+const weekTxt=k=>{const now=new Date(today()+'T12:00');
+const ds=sessions(k).filter(d=>{const x=new Date(d+'T12:00');return (now-x)/86400000<7});
+const p=ds.filter(d=>k.days[d]==='P').length,l=ds.filter(d=>k.days[d]==='L').length,a=ds.filter(d=>k.days[d]==='A').length;
+const lv=latest(k,'level')||LV[0],hw=latest(k,'hw')||HW[0];
+return 'تقرير '+k.name+' — آخر أسبوع\nحصص: '+ds.length+' | حضر: '+p+' | متأخر: '+l+' | غاب: '+a+'\nالمستوى: '+lv+'\nالواجب: '+hw};
+const wkBtn=el('button','📨 رسايل الأسبوع لكل أولياء الأمور',f);
+const wkBox=el('div','',f,'c');wkBox.hidden=true;
+wkBtn.onclick=()=>{wkBox.hidden=!wkBox.hidden;if(wkBox.hidden)return;wkBox.replaceChildren();
+const list=all.filter(k=>gn(k)===grp).sort(order);
+el('b','رسايل الأسبوع — تتبعت في التطبيق وتظهر في تقرير ولي الأمر',wkBox);
+if(!list.length){el('div','مفيش طلاب في المجموعة دي',wkBox);return}
+const allBtn=el('button','ابعت للكل ('+list.length+' ولي أمر)',wkBox);
+allBtn.onclick=()=>confirmRepeat(allBtn,'هتتبعت لكل أولياء أمور المجموعة — اضغط تاني',()=>{list.forEach(k=>{k.pm=weekTxt(k);save(k)});say('اتبعتت لـ '+list.length+' ولي أمر')});
+list.forEach(k=>{
+const row=el('div','',wkBox,'sec');el('b',k.name,row);
+const pv=el('div',weekTxt(k),row);pv.style.whiteSpace='pre-wrap';pv.style.fontSize='13px';pv.style.opacity='.85';
+const b=el('button','ابعت في التطبيق',row);
+b.onclick=()=>{k.pm=weekTxt(k);save(k);b.textContent='✅ اتبعتت';b.style.background='#2e9e62'};
+const w=el('a','أو على واتساب',row);w.target='_blank';w.rel='noopener';w.style.cssText='display:block;text-align:center;padding:6px;border-radius:8px;border:1px solid #146c43;color:#146c43;margin-top:4px';
+w.href='https://wa.me/'+waNum(k.phone)+'?text='+encodeURIComponent(weekTxt(k))})};
 const gi=el('input','',f);gi.value=grp;gi.setAttribute('aria-label','اسم المجموعة');
 el('button','احفظ اسم المجموعة',f).onclick=()=>{const v=gi.value.trim();if(!v||v===grp)return;all.filter(k=>gn(k)===grp).forEach(k=>{k.group=v;save(k)});grp=v;$('gp').value=v;draw()};
 const box=el('div','',f,'c');el('b','رسالة للمجموعة كلها',box);const gm=el('textarea','',box);gm.rows=3;gm.placeholder='رسالة لكل أولياء أمور المجموعة';gm.value=(all.find(k=>gn(k)===grp&&k.msg)||{}).msg||'';
-el('button','ابعت الرسالة للمجموعة',box).onclick=()=>{const v=gm.value.trim();all.filter(k=>gn(k)===grp).forEach(k=>{k.msg=v;save(k)})};
+const gsend=el('button','ابعت الرسالة للمجموعة',box);
+gsend.onclick=()=>{const v=gm.value.trim();const cur=(all.find(k=>gn(k)===grp&&k.msg)||{}).msg||'';
+const go=()=>{all.filter(k=>gn(k)===grp).forEach(k=>{k.msg=v;save(k)})};
+if(v&&v===cur)confirmRepeat(gsend,'نفس الرسالة اتبعتت للمجموعة — اضغط تاني',go);else go()};
 const wa=el('a','ابعتها على واتساب',box);wa.target='_blank';wa.rel='noopener';wa.style.cssText='display:block;text-align:center;padding:9px;border-radius:8px;background:#146c43;color:#fff';
 const link=()=>{wa.href='https://wa.me/?text='+encodeURIComponent(gm.value.trim())};gm.oninput=link;link();
 const mine=all.filter(k=>gn(k)===grp).sort(order);
@@ -181,7 +243,7 @@ li.onchange=hi.onchange=()=>{const day=sel,v={lesson:li.value.trim(),hwt:hi.valu
 const gr=el('details','',f,'c');el('summary','🏆 سجّل امتحان للمجموعة كلها',gr);
 const ex=el('input','',gr);ex.placeholder='اسم الامتحان';const mx=el('input','',gr);mx.placeholder='الدرجة النهائية (مثال: 20)';mx.inputMode='decimal';
 const marks=mine.map(k=>{const row=el('div','',gr,'r');el('span',k.name,row).style.flex='1';const t=el('input','',row);t.inputMode='decimal';t.style.width='6em';t.setAttribute('aria-label','درجة '+k.name);return[k,t]});
-let last='';const saveMarks=list=>{const day=sel,a=ex.value.trim(),m=mx.value.trim();if(!a||!m)return say('اكتب اسم الامتحان والدرجة النهائية علشان الدرجات تتحفظ');list.filter(([,t])=>t.value.trim()).forEach(([k,t])=>{k.scores=[...(k.scores||[]).filter(x=>x[0]!==a&&x[0]!==last),[a,t.value.trim()+' من '+m,day]];autoRes(k,a,t.value.trim()+' من '+m,last);save(k)})};
+let last='';const saveMarks=list=>{const day=sel,a=ex.value.trim(),m=mx.value.trim();if(!a||!m)return say('اكتب اسم الامتحان والدرجة النهائية علشان الدرجات تتحفظ');list.filter(([,t])=>t.value.trim()).forEach(([k,t])=>{k.scores=[...(k.scores||[]).filter(x=>x[0]!==a),[a,t.value.trim()+' من '+m,day]];autoRes(k,a,t.value.trim()+' من '+m,last);save(k)})};
 ex.onchange=mx.onchange=()=>{saveMarks(marks);if(ex.value.trim()&&mx.value.trim())last=ex.value.trim()};
 marks.forEach(x=>x[1].onchange=()=>{saveMarks([x]);last=ex.value.trim()});
 const pb=el('details','',f,'c');el('summary','📢 ابعت نتيجة امتحان لأولياء الأمور',pb);
@@ -196,6 +258,11 @@ const table=mine.map(k=>[k.name,((k.scores||[]).find(x=>x[0]===name)||[])[1]]).f
 mine.forEach(k=>{const g=((k.scores||[]).find(x=>x[0]===name)||[])[1];const rest=(k.results||[]).filter(x=>x.name!==name);k.results=[{name,mine:g||'',table:pub?table:null},...rest].slice(0,10);save(k)});
 say('النتيجة ظهرت في تقارير المجموعة');delete send.dataset.sure;send.textContent='ابعت النتيجة';
 share.textContent='ابعتها على جروب الواتساب';share.target='_blank';share.href='https://wa.me/?text='+encodeURIComponent('🏆 نتيجة '+name+'\n'+(pub?table.map(x=>x[0]+': '+x[1]).join('\n'):'النتيجة ظهرت، كل ولي أمر يدخل بالكود يشوف درجة ابنه'))};
+const delEx=el('button','🗑 امسح اسم الامتحان من القايمة',pb);
+delEx.onclick=()=>{const name=xs.value;if(!name)return say('اختار الامتحان الأول');
+const go=()=>{mine.forEach(k=>{k.scores=(k.scores||[]).filter(x=>x[0]!==name);k.results=(k.results||[]).filter(x=>x.name!==name);save(k)});
+xs.value='';fillX();share.textContent='';say('اتمسح الامتحان: '+name)};
+confirmRepeat(delEx,'هيتشال من عندك وعند أولياء الأمور — اضغط تاني',go)};
 if(moving&&moving.grp!==grp)moving=null;
 if(!moving){el('button','🔁 انقل كذا طالب',L).onclick=()=>{moving={grp,ids:new Set()};draw()};mine.forEach((k,i)=>item(k,i));return}
 const ids=moving.ids;el('b','دوس على الطلاب اللي هتنقلهم',L);
@@ -228,7 +295,9 @@ const dayVal=key=>((k.log||{})[sel]||{})[key]||'';
 const pick=(label,list,key)=>{el('div',label+' في اليوم ده',c,'sec');const s=el('select','',c);s.setAttribute('aria-label',label);list.forEach(l=>s.add(new Option(l)));s.value=dayVal(key)||list[0];s.onchange=()=>setDay(key,s.value===list[0]?'':s.value)};
 pick('المستوى',LV,'level');pick('الواجب',HW,'hw');pick('السلوك',BH,'bh');
 el('div','رسالة خاصة لولي الأمر ده',c,'sec');const pm=el('textarea','',c);pm.rows=2;pm.value=k.pm||'';
-el('button','ابعت الرسالة',c).onclick=()=>{k.pm=pm.value.trim();save(k)};
+const pms=el('button','ابعت الرسالة',c);
+pms.onclick=()=>{const v=pm.value.trim();const go=()=>{k.pm=v;save(k)};
+if(v&&v===k.pm)confirmRepeat(pms,'نفس الرسالة اتبعتت قبل كده — اضغط تاني',go);else go()};
 const n=el('input','',c);n.placeholder='ملاحظة اليوم ده لولي الأمر';n.value=dayVal('note');n.onchange=()=>setDay('note',n.value.trim());
 el('div','درجات الامتحانات',c,'sec');const en=el('input','',c);en.placeholder='اسم الامتحان';const sc=el('input','',c);sc.placeholder='الدرجة (مثال: 18 من 20)';
 en.onchange=sc.onchange=()=>{const a=en.value.trim(),b=sc.value.trim();if(!a||!b)return;k.scores=[...(k.scores||[]).filter(x=>x[0]!==a),[a,b,sel]];autoRes(k,a,b);save(k);draw()};
@@ -241,37 +310,54 @@ const d=el('button','امسح الطالب',c);d.onclick=()=>{
 if(!d.dataset.sure){d.dataset.sure=1;d.textContent='اضغط تاني للتأكيد';return}
 queue=queue.then(async()=>{const{id}=await keys(k.code);for(const ph of [...(k.photos||[]),...(k.voices||[])])await db.doc('reports/'+id+'-'+ph.n).delete();await db.doc('reports/'+id).delete();await db.doc('roster/'+k.code).delete();delete kids[k.code];cur=null;if(!Object.values(kids).some(x=>gn(x)===grp))grp=null;draw()}).catch(()=>say('المسح فشل'))}}}
 function report(k,r){
-const card=title=>{const c=el('div','',r,'c');if(title)el('b',title,c);return c};
-const head=card();el('h2','👤 '+k.name,head);if(k.group)el('div','المجموعة: '+k.group,head);
+const card=(title,cls)=>{const c=el('div','',r,'c '+(cls||'sec-navy'));if(title)el('div',title,c,'ch');return c};
+const head=card('👤 بيانات الطالب','sec-navy');el('h2',k.name,head);if(k.group)el('div','المجموعة: '+k.group,head);
 const days=Object.entries(k.days).sort().reverse();
 const ses=sessions(k);if(ses.length)el('div','آخر حصة — '+line(k,ses[0]),head);
+const mNow=today().slice(0,7),mSes=ses.filter(d=>d.startsWith(mNow)),mHere=mSes.filter(d=>k.days[d]==='P'||k.days[d]==='L').length;
+const wel=card('👋 أهلاً بيك','sec-teal');
+el('div','دي متابعة '+String(k.name).split(' ')[0]+' مع أ. أحمد العيسوي.',wel,'sec');
+el('div',mSes.length?('حضر '+mHere+' من '+mSes.length+' حصة الشهر ده، ومستواه الحالي: '+(latest(k,'level')||LV[0])+'.'):('مستواه الحالي: '+(latest(k,'level')||LV[0])+'. لسه مفيش حصص متسجلة الشهر ده.'),wel,'sec');
 if(schText(k.sch))el('div','معاد الحصة: '+schText(k.sch),head);
 scoreBox(k,today().slice(0,7),r);
-(k.results||[]).forEach(x=>{const c=card('🏆 نتيجة '+x.name);el('div','درجة ابنك: '+(x.mine||'مفيش درجة متسجلة'),c,'msg');(x.table||[]).forEach(([n,g])=>el('div',n+': '+g,c))});
-const dc=card('📅 اختار أي يوم تشوفه'),di=el('input','',dc),out=el('div','',dc,'msg');di.type='date';di.max=today();di.value=ses[0]||today();di.setAttribute('aria-label','التقويم');
+const freshRes=x=>{const s=(k.scores||[]).find(y=>y[0]===x.name);if(!s||!s[2])return false;const t=new Date(today()+'T12:00'),d2=new Date(s[2]+'T12:00');return (t-d2)/86400000<=1};
+(k.results||[]).filter(freshRes).forEach(x=>{const c=card('🏆 نتيجة '+x.name,'sec-gold');el('div','درجة ابنك: '+(x.mine||'مفيش درجة متسجلة'),c,'msg');(x.table||[]).forEach(([n,g])=>el('div',n+': '+g,c))});
+const dc=card('📅 اختار أي يوم تشوفه','sec-teal'),di=el('input','',dc),out=el('div','',dc,'msg');di.type='date';di.max=today();di.value=ses[0]||today();di.setAttribute('aria-label','التقويم');
 const show=()=>{out.textContent=ses.includes(di.value)?line(k,di.value).split(' — ').join('\n'):'مفيش حاجة متسجلة في اليوم ده'};di.onchange=show;show();
-[['📢 رسالة خاصة من المدرس',k.pm],['👥 رسالة للمجموعة',k.msg],['📣 رسالة لكل أولياء الأمور',k.all]].forEach(([t,m])=>{if(m)el('div',m,card(t),'msg')});
+[['📢 رسالة خاصة من المدرس',k.pm],['👥 رسالة للمجموعة',k.msg],['📣 رسالة لكل أولياء الأمور',k.all]].forEach(([t,m])=>{if(m)el('div',m,card(t,'sec-purple'),'msg')});
 const month=today().slice(0,7),mn=m=>new Date(m+'-15').toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
 const md=days.filter(d=>d[0].startsWith(month)),att=card('📅 الحضور في '+mn(month)),tiles=el('div','',att,'tiles');
 const tile=(t,v)=>{const x=el('div','',tiles,'tile');el('b',String(v),x);el('span',t,x)};
 const mf=ses.filter(d=>d.startsWith(month)),fc=v=>mf.filter(d=>((k.flags||{})[d]||{})[v]).length;
 tile('حضر في الميعاد',count(md,'P'));tile('اتأخر',count(md,'L'));tile('غاب',count(md,'A'));tile('نسبة الحضور',md.length?Math.round((md.length-count(md,'A'))*100/md.length)+'%':'—');tile('حصص مش مذاكر',fc('nos'));tile('من غير واجب',fc('nhw'));
-const list=card('📋 حصص الشهر يوم بيوم');if(!mf.length)el('div','لسه مفيش حصص متسجلة الشهر ده',list);
-mf.forEach(d=>{const x=el('div',line(k,d),list,'sec');if(k.days[d]==='A'||(k.flags||{})[d])x.style.color='#d9480f'});
-const st=card('⭐ مستوى ابنك');[['المستوى',latest(k,'level')||LV[0]],['الواجب',latest(k,'hw')||HW[0]],['السلوك',latest(k,'bh')||BH[0]]].forEach(([a,b])=>el('div',a+': '+b,st,'sec'));
-if(latest(k,'note'))el('div',latest(k,'note'),card('📝 آخر ملاحظة من المدرس'),'msg');
-const ex=card('🏆 درجات الامتحانات');if(!(k.scores||[]).length)el('div','لسه مفيش درجات',ex);
-(k.scores||[]).forEach(([a,b])=>{const row=el('div','',ex,'sec');el('div',a+' : '+b,row);const m=b.replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).match(/^\s*([\d.]+)\s*(?:من|\/)\s*([\d.]+)\s*$/);if(m&&+m[2]>0){const fill=el('i','',el('div','',row,'bar'));fill.style.width=Math.min(100,m[1]*100/m[2])+'%'}});
-if((k.voices||[]).length){const g=card('🎤 رسايل صوتية من المدرس');[...k.voices].reverse().forEach(v=>voiceView(k.code,v,g))}
-if((k.photos||[]).length){const g=card('📸 صور من المدرس');[...k.photos].reverse().forEach(ph=>photoView(k.code,ph,g))}
+if(mf.length){const list=card('📋 حصص الشهر يوم بيوم','sec-teal');
+mf.forEach(d=>{const x=el('div',line(k,d),list,'sec');if(k.days[d]==='A'||(k.flags||{})[d])x.style.color='#d9480f'})}
+const MEAN={'المستوى':{'ممتاز':'جاوب صح على كل حاجة وفاهم الدرس كامل.','جيد جدًا':'فاهم الدرس كويس، وبيفوته تفصيلة صغيرة.','جيد':'فاهم الأساسيات، ومحتاج تدريب على الجزء الصعب.','محتاج متابعة':'محتاج إعادة شرح ومتابعة في البيت.','لسه ما اتحددش':'لسه ما اتقيّمش.'},'الواجب':{'بيعمل الواجب':'بيعمل الواجب كامل في وقته.','أحيانًا':'بيعمل الواجب ساعات وبينسى ساعات.','مش بيعمل الواجب':'مابيعملش الواجب، ومحتاج متابعة.','لسه ما اتحددش':'لسه ما اتقيّمش.'},'السلوك':{'ممتاز':'منتظم ومشارك ومش بيشوش.','كويس':'سلوكه كويس، وبيغلط غلطة صغيرة أحيانًا.','محتاج انتباه':'محتاج متابعة في الانتباه والانتظام.','لسه ما اتحددش':'لسه ما اتقيّمش.'}};
+const st=card('⭐ مستوى ابنك','sec-purple');
+[['المستوى',latest(k,'level')||LV[0],LV],['الواجب',latest(k,'hw')||HW[0],HW],['السلوك',latest(k,'bh')||BH[0],BH]].forEach(([a,b,list])=>{
+const row=el('div','',st,'sec'),top=el('div','',row,'r');
+const t=el('span',a,top);t.style.cssText='flex:1;font-weight:bold';
+const ix=list.indexOf(b),n=list.length-1;
+const pill=el('span',b,top);pill.style.cssText='background:'+(['#2e9e62','#c98a1e','#d9480f','#b91c1c'][ix>0?ix-1:0])+';color:#fff;border-radius:999px;padding:2px 12px;font-size:14px;white-space:nowrap';
+const hint=el('div',(ix>0?'('+ix+' من '+n+') ':'')+(MEAN[a][b]||''),row);hint.style.cssText='font-size:13px;opacity:.75'});
+const lg=el('details','',st,'sec');lg.open=true;el('summary','📏 معنى كل تقييم ومن كام',lg).style.cssText='cursor:pointer;font-weight:bold';
+[['المستوى',LV],['الواجب',HW],['السلوك',BH]].forEach(([a,list])=>{el('div',a,lg).style.cssText='font-weight:bold;margin-top:10px;color:#6b4fa0';
+list.filter(v=>v!=='لسه ما اتحددش').forEach(v=>{const x=el('div','• '+v+' — '+(MEAN[a][v]||''),lg);x.style.cssText='font-size:13px;opacity:.85'})});
+if(latest(k,'note'))el('div',latest(k,'note'),card('📝 آخر ملاحظة من المدرس','sec-orange'),'msg');
+if((k.scores||[]).length){const ex=card('🏆 امتحانات ابنك ودرجاته','sec-gold');
+[...(k.scores||[])].sort((x,y)=>String(y[2]||'').localeCompare(String(x[2]||''))).forEach(([a,b,day])=>{const row=el('div','',ex,'sec');el('div',a+' : '+b+(day?' — '+dn(day):''),row);const m=b.replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).match(/^\s*([\d.]+)\s*(?:من|\/)\s*([\d.]+)\s*$/);if(m&&+m[2]>0){const fill=el('i','',el('div','',row,'bar'));fill.style.width=Math.min(100,m[1]*100/m[2])+'%'}})}
+if((k.voices||[]).length){const g=card('🎤 رسايل صوتية من المدرس','sec-teal');[...k.voices].reverse().forEach(v=>voiceView(k.code,v,g))}
+if((k.photos||[]).length){const g=card('📸 صور من المدرس','sec-teal');[...k.photos].reverse().forEach(ph=>photoView(k.code,ph,g))}
 const months=[...new Set(ses.map(d=>d.slice(0,7)))].filter(m=>m!==month);
-if(months.length){const h=card('🗂 الشهور اللي فاتت');months.forEach(m=>{const x=days.filter(d=>d[0].startsWith(m)),det=el('details','',h,'sec');el('summary',mn(m)+(score(k,m)===null?'':' — '+score(k,m)+'%')+' — حضر '+count(x,'P')+'، متأخر '+count(x,'L')+'، غاب '+count(x,'A'),det);ses.filter(d=>d.startsWith(m)).forEach(d=>el('div',line(k,d),det))})}}
+if(months.length){const h=card('🗂 الشهور اللي فاتت','sec-navy');months.forEach(m=>{const x=days.filter(d=>d[0].startsWith(m)),det=el('details','',h,'sec');el('summary',mn(m)+(score(k,m)===null?'':' — '+score(k,m)+'%')+' — حضر '+count(x,'P')+'، متأخر '+count(x,'L')+'، غاب '+count(x,'A'),det);ses.filter(d=>d.startsWith(m)).forEach(d=>el('div',line(k,d),det))})}}
 $('q').oninput=()=>draw();
 $('bk').onclick=()=>{const list=Object.values(kids);if(!list.length)return say('مفيش طلاب');const a=el('a','',document.body);a.href=URL.createObjectURL(new Blob([JSON.stringify(list)],{type:'application/json'}));a.download='tabe3-backup-'+today()+'.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('النسخة نزلت')};
 $('rs').onchange=async()=>{try{const list=JSON.parse(await $('rs').files[0].text()).filter(k=>k&&/^[A-Z2-9]{8}$/.test(k.code)&&typeof k.name==='string'&&k.days&&!kids[k.code]);list.forEach(k=>{delete k.voices;delete k.photos;kids[k.code]=k;save(k)});draw();say(list.length?'رجع '+list.length+' طالب':'مفيش طلاب ناقصين في الملف')}catch(e){say('الملف ده مش نسخة صحيحة')}$('rs').value=''};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('panel').hidden&&!picked&&sel!==today())draw()});
 $('am').oninput=()=>{$('am').dataset.typed=1};
-$('as').onclick=()=>{const list=Object.values(kids),v=$('am').value.trim();if(!list.length)return say('ضيف طلاب الأول');delete $('am').dataset.typed;list.forEach(k=>{k.all=v;save(k)})};
+$('as').onclick=()=>{const list=Object.values(kids),v=$('am').value.trim();if(!list.length)return say('ضيف طلاب الأول');
+const cur=(list.find(k=>k.all)||{}).all||'';const go=()=>{delete $('am').dataset.typed;list.forEach(k=>{k.all=v;save(k)})};
+if(v&&v===cur)confirmRepeat($('as'),'نفس الرسالة اتبعتت للكل — اضغط تاني',go);else go()};
 $('add').onclick=()=>{
 const name=$('nm').value.trim();if(!name)return say('اكتب الاسم');
 const code=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');
