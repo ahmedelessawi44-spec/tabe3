@@ -313,25 +313,33 @@ function report(k,r){
 const card=(title,cls)=>{const c=el('div','',r,'c '+(cls||'sec-navy'));if(title)el('div',title,c,'ch');return c};
 const head=card('👤 بيانات الطالب','sec-navy');el('h2',k.name,head);if(k.group)el('div','المجموعة: '+k.group,head);
 const days=Object.entries(k.days).sort().reverse();
-const ses=sessions(k);if(ses.length)el('div','آخر حصة — '+line(k,ses[0]),head);
-const mNow=today().slice(0,7),mSes=ses.filter(d=>d.startsWith(mNow)),mHere=mSes.filter(d=>k.days[d]==='P'||k.days[d]==='L').length;
-const wel=card('👋 أهلاً بيك','sec-teal');
-el('div','دي متابعة '+String(k.name).split(' ')[0]+' مع أ. أحمد العيسوي.',wel,'sec');
-el('div',mSes.length?('حضر '+mHere+' من '+mSes.length+' حصة الشهر ده، ومستواه الحالي: '+(latest(k,'level')||LV[0])+'.'):('مستواه الحالي: '+(latest(k,'level')||LV[0])+'. لسه مفيش حصص متسجلة الشهر ده.'),wel,'sec');
-if(schText(k.sch))el('div','معاد الحصة: '+schText(k.sch),head);
-scoreBox(k,today().slice(0,7),r);
-const freshRes=x=>{const s=(k.scores||[]).find(y=>y[0]===x.name);if(!s||!s[2])return false;const t=new Date(today()+'T12:00'),d2=new Date(s[2]+'T12:00');return (t-d2)/86400000<=1};
-(k.results||[]).filter(freshRes).forEach(x=>{const c=card('🏆 نتيجة '+x.name,'sec-gold');el('div','درجة ابنك: '+(x.mine||'مفيش درجة متسجلة'),c,'msg');(x.table||[]).forEach(([n,g])=>el('div',n+': '+g,c))});
-const dc=card('📅 اختار أي يوم تشوفه','sec-teal'),di=el('input','',dc),out=el('div','',dc,'msg');di.type='date';di.max=today();di.value=ses[0]||today();di.setAttribute('aria-label','التقويم');
-const show=()=>{out.textContent=ses.includes(di.value)?line(k,di.value).split(' — ').join('\n'):'مفيش حاجة متسجلة في اليوم ده'};di.onchange=show;show();
-[['📢 رسالة خاصة من المدرس',k.pm],['👥 رسالة للمجموعة',k.msg],['📣 رسالة لكل أولياء الأمور',k.all]].forEach(([t,m])=>{if(m)el('div',m,card(t,'sec-purple'),'msg')});
+const ses=sessions(k);
 const month=today().slice(0,7),mn=m=>new Date(m+'-15').toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
-const md=days.filter(d=>d[0].startsWith(month)),att=card('📅 الحضور في '+mn(month)),tiles=el('div','',att,'tiles');
-const tile=(t,v)=>{const x=el('div','',tiles,'tile');el('b',String(v),x);el('span',t,x)};
-const mf=ses.filter(d=>d.startsWith(month)),fc=v=>mf.filter(d=>((k.flags||{})[d]||{})[v]).length;
-tile('حضر في الميعاد',count(md,'P'));tile('اتأخر',count(md,'L'));tile('غاب',count(md,'A'));tile('نسبة الحضور',md.length?Math.round((md.length-count(md,'A'))*100/md.length)+'%':'—');tile('حصص مش مذاكر',fc('nos'));tile('من غير واجب',fc('nhw'));
-if(mf.length){const list=card('📋 حصص الشهر يوم بيوم','sec-teal');
-mf.forEach(d=>{const x=el('div',line(k,d),list,'sec');if(k.days[d]==='A'||(k.flags||{})[d])x.style.color='#d9480f'})}
+const md=days.filter(d=>d[0].startsWith(month)),mf=ses.filter(d=>d.startsWith(month)),fc=v=>mf.filter(d=>((k.flags||{})[d]||{})[v]).length;
+const mNow=today().slice(0,7),mSes=ses.filter(d=>d.startsWith(mNow)),mHere=mSes.filter(d=>k.days[d]==='P'||k.days[d]==='L').length;
+el('div','دي متابعة '+String(k.name).split(' ')[0]+' مع أ. أحمد العيسوي.',head,'sec');
+el('div',mSes.length?('حضر '+mHere+' من '+mSes.length+' حصة الشهر ده، ومستواه الحالي: '+(latest(k,'level')||LV[0])+'.'):('مستواه الحالي: '+(latest(k,'level')||LV[0])+'. لسه مفيش حصص متسجلة الشهر ده.'),head,'sec');
+if(schText(k.sch))el('div','معاد الحصة: '+schText(k.sch),head);
+const nextSes=()=>{if(!k.sch||!k.sch.d||!k.sch.d.length)return null;const base=new Date(today()+'T12:00');for(let i=0;i<8;i++){const dt=new Date(base);dt.setDate(dt.getDate()+i);const w=dt.getDay();if(k.sch.d.includes(w)){const t=(k.sch.ts||{})[w]||k.sch.t;return{label:i===0?'النهاردة':i===1?'بكرة':'يوم '+WD[w]+' '+dt.toLocaleDateString('ar-EG',{day:'numeric',month:'long'}),time:hm(t)}}}return null};
+const ns=nextSes();
+if(ns){const nc=card('📅 الحصة الجاية','sec-teal');const nx=el('div',ns.label+' — '+ns.time,nc,'sec');nx.style.cssText='font-weight:bold;font-size:17px'}
+const tips=[];
+const mAbs=count(md,'A'),mLate=count(md,'L'),mNhw=fc('nhw'),mNos=fc('nos');
+if(mAbs>=2)tips.push('غاب '+mAbs+' حصص الشهر ده — لازم يعوّض.');
+else if(mAbs===1)tips.push('غاب حصة الشهر ده.');
+if(mNhw>=2)tips.push('ما عملش الواجب '+mNhw+' مرات.');
+else if(mNhw===1)tips.push('ما عملش الواجب مرة.');
+if(mNos>=2)tips.push('حضر '+mNos+' حصص من غير ما يذاكر.');
+else if(mNos===1)tips.push('حضر حصة من غير ما يذاكر.');
+if(mLate>=2)tips.push('اتأخر '+mLate+' مرات.');
+if((latest(k,'level')||'')==='محتاج متابعة')tips.push('مستواه محتاج متابعة — محتاج مراجعة في البيت.');
+if(tips.length){const tc=card('🎯 محتاج متابعة','sec-orange');tips.slice(0,3).forEach(t=>el('div','• '+t,tc,'sec'))}
+scoreBox(k,today().slice(0,7),r);
+if(md.length){const txt='حضر '+count(md,'P')+' · اتأخر '+count(md,'L')+' · غاب '+count(md,'A');const sc=r.lastElementChild;const host=(sc&&sc.classList&&sc.classList.contains('c'))?sc:r;const cl=el('div',txt,host,'sec');cl.style.cssText='font-size:14px;opacity:.8'}
+const freshRes=x=>{const s2=(k.scores||[]).find(y=>y[0]===x.name);if(!s2||!s2[2])return false;const t=new Date(today()+'T12:00'),d2=new Date(s2[2]+'T12:00');return (t-d2)/86400000<=1};
+(k.results||[]).filter(freshRes).forEach(x=>{const c=card('🏆 نتيجة '+x.name,'sec-gold');el('div','درجة ابنك: '+(x.mine||'مفيش درجة متسجلة'),c,'msg');(x.table||[]).forEach(([n,g])=>el('div',n+': '+g,c))});
+[['📢 رسالة خاصة من المدرس',k.pm],['👥 رسالة للمجموعة',k.msg],['📣 رسالة لكل أولياء الأمور',k.all]].forEach(([t,m])=>{if(m)el('div',m,card(t,'sec-purple'),'msg')});
+if(mf.length){const list=card('📋 حصص الشهر يوم بيوم','sec-teal');const dd=el('details','',list);el('summary','اعرض أيام الشهر ('+mf.length+' حصة)',dd).style.cssText='cursor:pointer';mf.forEach(d=>{const x=el('div',line(k,d),dd,'sec');if(k.days[d]==='A'||(k.flags||{})[d])x.style.color='#d9480f'})}
 const MEAN={'المستوى':{'ممتاز':'جاوب صح على كل حاجة وفاهم الدرس كامل.','جيد جدًا':'فاهم الدرس كويس، وبيفوته تفصيلة صغيرة.','جيد':'فاهم الأساسيات، ومحتاج تدريب على الجزء الصعب.','محتاج متابعة':'محتاج إعادة شرح ومتابعة في البيت.','لسه ما اتحددش':'لسه ما اتقيّمش.'},'الواجب':{'بيعمل الواجب':'بيعمل الواجب كامل في وقته.','أحيانًا':'بيعمل الواجب ساعات وبينسى ساعات.','مش بيعمل الواجب':'مابيعملش الواجب، ومحتاج متابعة.','لسه ما اتحددش':'لسه ما اتقيّمش.'},'السلوك':{'ممتاز':'منتظم ومشارك ومش بيشوش.','كويس':'سلوكه كويس، وبيغلط غلطة صغيرة أحيانًا.','محتاج انتباه':'محتاج متابعة في الانتباه والانتظام.','لسه ما اتحددش':'لسه ما اتقيّمش.'}};
 const st=card('⭐ مستوى ابنك','sec-purple');
 [['المستوى',latest(k,'level')||LV[0],LV],['الواجب',latest(k,'hw')||HW[0],HW],['السلوك',latest(k,'bh')||BH[0],BH]].forEach(([a,b,list])=>{
@@ -339,8 +347,8 @@ const row=el('div','',st,'sec'),top=el('div','',row,'r');
 const t=el('span',a,top);t.style.cssText='flex:1;font-weight:bold';
 const ix=list.indexOf(b),n=list.length-1;
 const pill=el('span',b,top);pill.style.cssText='background:'+(['#2e9e62','#c98a1e','#d9480f','#b91c1c'][ix>0?ix-1:0])+';color:#fff;border-radius:999px;padding:2px 12px;font-size:14px;white-space:nowrap';
-const hint=el('div',(ix>0?'('+ix+' من '+n+') ':'')+(MEAN[a][b]||''),row);hint.style.cssText='font-size:13px;opacity:.75'});
-const lg=el('details','',st,'sec');lg.open=true;el('summary','📏 معنى كل تقييم ومن كام',lg).style.cssText='cursor:pointer;font-weight:bold';
+const hint=el('div',(MEAN[a][b]||''),row);hint.style.cssText='font-size:13px;opacity:.75'});
+const lg=el('details','',st,'sec');el('summary','📏 معنى كل تقييم',lg).style.cssText='cursor:pointer;font-weight:bold';
 [['المستوى',LV],['الواجب',HW],['السلوك',BH]].forEach(([a,list])=>{el('div',a,lg).style.cssText='font-weight:bold;margin-top:10px;color:#6b4fa0';
 list.filter(v=>v!=='لسه ما اتحددش').forEach(v=>{const x=el('div','• '+v+' — '+(MEAN[a][v]||''),lg);x.style.cssText='font-size:13px;opacity:.85'})});
 if(latest(k,'note'))el('div',latest(k,'note'),card('📝 آخر ملاحظة من المدرس','sec-orange'),'msg');
