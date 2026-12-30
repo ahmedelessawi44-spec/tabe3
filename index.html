@@ -135,6 +135,7 @@ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('tabe3'
 const id=[...new Uint8Array(bits,0,16)].map(x=>x.toString(16).padStart(2,'0')).join('');
 return{id,key:await crypto.subtle.importKey('raw',bits.slice(32),'AES-GCM',false,['encrypt','decrypt'])}}
 function save(k){
+try{k.rank=rankRows(k.group||'');k.champs=champRows()}catch(e){}
 const copy=JSON.parse(JSON.stringify(k));say('بيحفظ…');
 queue=queue.then(async()=>{
 await db.doc('roster/'+copy.code).set({j:JSON.stringify(copy)});
@@ -203,7 +204,11 @@ Object.keys(k.flags||{}).forEach(d=>{const f=k.flags[d]||{};if(!f.nhw&&!f.nos)t+
 (k.scores||[]).forEach(x=>{const b=String(x[1]||'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);const mm=b.match(/([\d.]+)\s*(?:من|\/)\s*([\d.]+)/);if(mm&&+mm[2]>0&&mm[1]/mm[2]>=0.9)t+=2});
 return Math.round(t)};function scoreBox(k,month,parent){const v=score(k,month);if(v===null)return;const c=el('div','',parent,'c sec-green');el('div','📊 التزام ومستوى الطالب',c,'ch');
 el('div','النسبة: '+v+'%',c,'sec');if(v!==null){const i=el('i','',el('div','',c,'bar'));i.style.width=v+'%';if(v<50)i.style.background='#d9480f';else if(v<75)i.style.background='#f2b705'}el('small','عن شهر '+new Date(month+'-15').toLocaleDateString('ar-EG',{month:'long'}),c)}
-function autoRes(k,name,g,old){const l=k.results||[],prev=l.find(x=>x.name===name);k.results=[{name,mine:g,table:prev&&prev.table?prev.table.map(r=>r[0]===k.name?[r[0],g]:r):null},...l.filter(x=>x.name!==name)].slice(0,10)}
+let champMode='own';
+function champRows(){const m=today().slice(0,7);const gs=[...new Set(Object.values(kids).map(x=>x.group||''))];
+return gs.map(g=>{const list=Object.values(kids).filter(x=>(x.group||'')===g).map(x=>[x.name,score(x,m)]).filter(r=>r[1]!==null).sort((a,b)=>b[1]-a[1]);return list.length?[g,list[0][0],list[0][1]]:null}).filter(Boolean).sort((a,b)=>b[2]-a[2]).slice(0,40)}
+function rankRows(g){const m=today().slice(0,7);const list=Object.values(kids).filter(x=>(x.group||'')===(g||''));return list.map(x=>[x.name,score(x,m)]).filter(r=>r[1]!==null).sort((a,b)=>b[1]-a[1]).slice(0,60)}
+function autoRes(k,name,g,old){const l=k.results||[];k.results=[{name,mine:g,table:null},...l.filter(x=>x.name!==name)].slice(0,10)}
 const SECC={'📊':'sc-teal','💵':'sc-gold','📅':'sc-navy','🗓':'sc-navy','⚙️':'sc-grey','💾':'sc-grey','📩':'sc-purple','📤':'sc-purple','💬':'sc-purple','📜':'sc-purple','🎯':'sc-red','⭐':'sc-gold','👁':'sc-teal','📝':'sc-navy','📚':'sc-navy','🧾':'sc-gold','🔑':'sc-grey','👥':'sc-navy','✍️':'sc-teal','🖼':'sc-purple','🎤':'sc-purple'};
 function paintSecs(){window.__scI=-1;document.querySelectorAll('#panel details.c > summary').forEach(function(x){
 const em=((x.textContent||'').trim().match(/^[^\p{L}\p{N}]+/u)||[''])[0].replace(/[\uFE0F\u200D]/g,'').trim();
@@ -264,6 +269,11 @@ const unpaid=mineAll.filter(k=>!(k.fees||{})[mNow2]);
 if(unpaid.length){el('div','اللي لسه ما دفعوش: '+unpaid.length,feeC);
 unpaid.forEach(k=>{const b=el('button','✓ '+k.name+' دفع',feeC,'soft');b.style.cssText='width:100%;margin:3px 0;text-align:right';b.onclick=()=>{k.fees=k.fees||{};k.fees[mNow2]=1;save(k);draw()}})}
 else el('div','الكل دفع الشهر ده ✓',feeC)
+const champ=(champRows().find(r=>r[0]===grp)||null);
+const chC=el('details','',f,'c');chC.open=true;el('summary','🏆 بطل المجموعة',chC);
+el('div',champ?(champ[1]+' — '+champ[2]+'%'):'لسه مفيش درجات مسجلة الشهر ده',chC,'sec');
+const csel=el('select','',chC);csel.add(new Option('كل ولي أمر يشوف بطل مجموعته بس','own'));csel.add(new Option('يشوف أبطال كل المجموعات','all'));csel.value=champMode;
+csel.onchange=()=>{champMode=csel.value;try{db.doc('cfg/app').set({champ:champMode},{merge:true})}catch(e){}say('اتحفظ الاختيار')};
 }
 const nav=el('div','',f,'c');el('b','📅 '+(sel===today()?'النهارده':'يوم سابق')+' — '+dn(sel),nav);
 const cal=el('input','',nav);cal.type='date';cal.value=sel;cal.max=today();cal.setAttribute('aria-label','التقويم');cal.onchange=()=>{const v=cal.value;if(!v||v>today())return;picked=v===today()?null:v;draw()};
@@ -428,6 +438,7 @@ pms.onclick=()=>{const v=pm.value.trim();const go=()=>{k.pm=v;k.pmAt=Date.now();
 if(v&&v===k.pm)confirmRepeat(pms,'نفس الرسالة اتبعتت قبل كده — اضغط تاني',go);else go()};
 const myPm=(k.msgs||[]).filter(x=>x.k==='pm');if(myPm.length){el('div','📜 سجل الرسائل اللي بعتها لولي الأمر',c,'sec');myPm.forEach(x=>{const row=el('div','',c,'sec');const tt=el('div',x.t,row,'msg');const ww=el('div',msgWhen(x.at),row);ww.style.cssText='font-size:12px;opacity:.6'})}
 const n=el('input','',c);n.placeholder='ملاحظة اليوم ده لولي الأمر';n.value=dayVal('note');n.onchange=()=>setDay('note',n.value.trim());
+const gz=el('input','',c);gz.placeholder='🏆 جائزة البطل — اكتب اللي انت عايزه';gz.value=k.prize||'';gz.onchange=()=>{k.prize=gz.value.trim();save(k);say('اتحفظت جائزة البطل')};
 el('div','درجات الامتحانات',c,'sec');const en=el('input','',c);en.placeholder='اسم الامتحان';const sc=el('input','',c);sc.placeholder='الدرجة (مثال: 18 من 20)';
 en.onchange=sc.onchange=()=>{const a=en.value.trim(),b=sc.value.trim();if(!a||!b)return;k.scores=[...(k.scores||[]).filter(x=>x[0]!==a),[a,b,sel]];autoRes(k,a,b);save(k);draw()};
 (k.scores||[]).forEach(([a,b])=>{const sr=el('div','',c,'r');el('span',a+' : '+b,sr).style.flex='1';const x=el('button','امسح',sr);x.style.width='7em';x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد؟';return}k.scores=k.scores.filter(y=>y[0]!==a);save(k);draw()}});
@@ -440,6 +451,12 @@ if(!d.dataset.sure){d.dataset.sure=1;d.textContent='اضغط تاني للتأك
 queue=queue.then(async()=>{const{id}=await keys(k.code);for(const ph of [...(k.photos||[]),...(k.voices||[])])await db.doc('reports/'+id+'-'+ph.n).delete();await db.doc('reports/'+id).delete();await db.doc('roster/'+k.code).delete();delete kids[k.code];cur=null;if(!Object.values(kids).some(x=>gn(x)===grp))grp=null;draw()}).catch(()=>say('المسح فشل'))}}}
 function report(k,r){
 const card=(title,cls)=>{const c=el('div','',r,'c '+(cls||'sec-navy'));if(title)el('div',title,c,'ch');return c};
+if((k.rank||[]).length){const rc=card('🏅 ترتيب المجموعة','sec-gold');el('div','محسوب لوحده من تقييمات الشهر — بيتحدّث مع كل حصة',rc,'sec');k.rank.forEach((x,i)=>{const row=el('div',(i+1)+'. '+x[0]+' — '+x[1]+'%',rc,'sec');if(x[0]===k.name){row.style.fontWeight='bold';row.style.background='rgba(20,108,67,.15)';row.style.borderRadius='8px';row.style.padding='4px 8px'}});const myI=k.rank.findIndex(x=>x[0]===k.name);if(myI>=0)el('div','ترتيب ابنك: '+(myI+1)+' من '+k.rank.length,rc,'sec')}
+if(k.prize){const pc=card('🏆 جائزة البطل','sec-gold');el('div',k.prize,pc,'msg')}
+const chs=Array.isArray(k.champs)?k.champs:[];
+if(chs.length){const cc=card('🏆 بطل المجموعة','sec-gold');
+if(champMode==='all'){el('div','أبطال كل المجموعات',cc,'sec');chs.forEach(r=>el('div',r[0]+': '+r[1]+' — '+r[2]+'%',cc,'sec'))}
+else{const mn=chs.find(r=>r[0]===(k.group||''));if(mn)el('div',mn[1]+' — '+mn[2]+'%',cc,'msg');else cc.remove()}}
 const head=card('👤 بيانات الطالب','sec-navy');el('h2',k.name,head);if(k.group)el('div','المجموعة: '+k.group,head);
 const days=Object.entries(k.days).sort().reverse();
 const ses=sessions(k);
@@ -466,7 +483,15 @@ if(tips.length){const tc=card('🎯 محتاج متابعة','sec-orange');tips.
 scoreBox(k,today().slice(0,7),r);
 if(md.length){const txt='حضر '+count(md,'P')+' · اتأخر '+count(md,'L')+' · غاب '+count(md,'A');const sc=r.lastElementChild;const host=(sc&&sc.classList&&sc.classList.contains('c'))?sc:r;const cl=el('div',txt,host,'sec');cl.style.cssText='font-size:14px;opacity:.8'}
 const freshRes=x=>{const s2=(k.scores||[]).find(y=>y[0]===x.name);if(!s2||!s2[2])return false;const t=new Date(today()+'T12:00'),d2=new Date(s2[2]+'T12:00');return (t-d2)/86400000<=1};
-(k.results||[]).filter(freshRes).forEach(x=>{const c=card('🏆 نتيجة '+x.name,'sec-gold');el('div','درجة ابنك: '+(x.mine||'مفيش درجة متسجلة'),c,'msg');(x.table||[]).forEach(([n,g])=>el('div',n+': '+g,c))});
+(k.results||[]).filter(freshRes).forEach(x=>{const c=card('🏆 نتيجة '+x.name,'sec-gold');
+el('div','درجة ابنك: '+(x.mine||'مفيش درجة متسجلة'),c,'msg');
+const num=v=>{const m=String(v||'').match(/[0-9٠-٩]+(?:\.[0-9٠-٩]+)?/);return m?parseFloat(m[0].replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632)):-1};
+const tb=(x.table||[]).slice().sort((a,b)=>num(b[1])-num(a[1]));
+if(tb.length){
+const vals=tb.map(r=>num(r[1])).filter(v=>v>=0);
+const top=vals.length?Math.max(...vals):null,avg=vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length):null;
+el('div','درجات المجموعة ('+tb.length+' طالب)'+(top!==null?' — أعلى درجة '+top:'')+(avg!==null?' — متوسط المجموعة '+avg:''),c,'sec');
+tb.forEach(([n,g],i)=>{const row=el('div',(i+1)+'. '+n+' — '+g,c,'sec');if(n===k.name){row.style.fontWeight='bold';row.style.background='rgba(20,108,67,.15)';row.style.borderRadius='8px';row.style.padding='4px 8px'}})}});
 const ML={pm:'خاصة ليك',msg:'للمجموعة',all:'لكل أولياء الأمور'};
 const myMsgs=(k.msgs||[]).slice().sort((a,b)=>(b.at||0)-(a.at||0));
 if(myMsgs.length){const mc=card('📜 رسائل المدرس','sec-purple');const dd=el('details','',mc);el('summary','اعرض الرسائل ('+myMsgs.length+')',dd).style.cssText='cursor:pointer';myMsgs.forEach(x=>{const row=el('div','',dd,'sec');const hd=el('div',(ML[x.k]||'')+' — '+msgWhen(x.at).replace('اتبعتت ',''),row);hd.style.cssText='font-size:12px;opacity:.6';el('div',x.t,row,'msg')})}
@@ -539,6 +564,7 @@ r.replaceChildren();say('');$('pm').hidden=false;try{db.collection('visits').add
 (()=>{if(!window.firebase)return say('محتاج نت مرة واحدة علشان يفتح. اتأكد من النت وحدّث الصفحة');
 firebase.initializeApp({apiKey:"AIzaSyBmWc5UhIbtAhF0H3pUqvw-sSuKSpHsiPM",authDomain:"mr-ahmed-elessawi.firebaseapp.com",projectId:"mr-ahmed-elessawi",appId:"1:658869924572:web:a1f14e38400cf48b7d3a19"});
 db=firebase.firestore();
+db.doc('cfg/app').get().then(d=>{if(d.exists&&d.data()&&d.data().champ)champMode=d.data().champ;if(typeof draw==='function'&&!$('panel').hidden)draw()}).catch(()=>{});
 window.__appReady=1;setTimeout(function(){var p=window.__pending;if(p==='see'){window.__pending='';var b=$('see');if(b)b.click()}else if(p==='teach'){window.__pending='';var t2=$('teach');if(t2)t2.click()}},50);
 $('home').hidden=false;say('');
 db.doc('reports/_photo').onSnapshot(s=>{const u=s.exists&&s.data().src;if(u&&u.startsWith('data:image/jpeg')){$('ph').src=u;$('ph').hidden=false}},()=>{});
