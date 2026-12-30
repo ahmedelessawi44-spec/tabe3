@@ -234,6 +234,22 @@ const query=norm($('q').value);
 if(!cur&&query){const found=all.filter(k=>norm(k.name).includes(query)).sort(order);if(!found.length)el('div','مفيش طالب بالاسم ده',L,'c');found.forEach((k,i)=>item(k,i,true));return}
 if(!cur){
 if(grp===null){
+const visC=el('details','',L,'c');visC.open=true;el('summary','👀 الزائرين النهاردة',visC);
+const vbox=el('div','بيدوّر…',visC);
+try{
+if(!db)throw 0;
+const dayStart=new Date(today()+'T00:00:00').getTime();
+db.collection('visits').where('at','>=',dayStart).get().then(q=>{
+const rows=[...q.docs].map(d=>d.data()).filter(x=>x&&x.code&&kids[x.code]);
+vbox.replaceChildren();
+if(!rows.length){vbox.textContent='محدش فتح تابع ابنك النهاردة';return}
+const by={};rows.forEach(r=>{(by[r.code]=by[r.code]||[]).push(r.at||0)});
+el('div','فتحوا: '+Object.keys(by).length+' من '+all.length+' طالب',vbox);
+Object.entries(by).sort((a,b)=>Math.max(...b[1])-Math.max(...a[1])).forEach(([c,ts])=>{
+const last=Math.max(...ts);
+el('div',kids[c].name+' — '+gn(kids[c])+' — '+new Date(last).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})+(ts.length>1?' ('+ts.length+' مرات)':''),vbox)})
+}).catch(()=>{vbox.textContent='مش قادر أجيب الزوار دلوقتي'})
+}catch(e){vbox.textContent='مش قادر أجيب الزوار دلوقتي'}
 if(all.length)el('h2','المجموعات',L);
 [...new Set(all.map(gn))].forEach(g=>{el('button','👥 '+g+(schText(groupSch(g==='من غير مجموعة'?'':g))?' — '+schText(groupSch(g==='من غير مجموعة'?'':g)):'')+' — '+all.filter(k=>gn(k)===g).length+' طالب',L,'group').onclick=()=>{grp=g;$('gp').value=g;draw()}});return}
 el('button','رجوع للمجموعات',f,'soft').onclick=()=>{grp=null;$('gp').value='';draw()};
@@ -247,8 +263,8 @@ el('div','دفعوا: '+paidN+' من '+mineAll.length,feeC);
 const unpaid=mineAll.filter(k=>!(k.fees||{})[mNow2]);
 if(unpaid.length){el('div','اللي لسه ما دفعوش: '+unpaid.length,feeC);
 unpaid.forEach(k=>{const b=el('button','✓ '+k.name+' دفع',feeC,'soft');b.style.cssText='width:100%;margin:3px 0;text-align:right';b.onclick=()=>{k.fees=k.fees||{};k.fees[mNow2]=1;save(k);draw()}})}
-else el('div','الكل دفع الشهر ده ✓',feeC)}
-
+else el('div','الكل دفع الشهر ده ✓',feeC)
+}
 const nav=el('div','',f,'c');el('b','📅 '+(sel===today()?'النهارده':'يوم سابق')+' — '+dn(sel),nav);
 const cal=el('input','',nav);cal.type='date';cal.value=sel;cal.max=today();cal.setAttribute('aria-label','التقويم');cal.onchange=()=>{const v=cal.value;if(!v||v>today())return;picked=v===today()?null:v;draw()};
 const gs=cur?kids[cur].sch:(all.find(k=>gn(k)===grp&&k.sch)||{}).sch,cls=isClass(gs,sel);
@@ -349,12 +365,14 @@ const xs=el('select','',pb);xs.setAttribute('aria-label','الامتحان');
 const fillX=()=>{const v=xs.value;xs.replaceChildren();xs.add(new Option('اختار الامتحان',''));[...new Set(mine.flatMap(k=>(k.scores||[]).map(x=>x[0])))].forEach(n=>xs.add(new Option(n)));xs.value=v};fillX();pb.ontoggle=fillX;xs.onfocus=fillX;
 const who=el('select','',pb);who.setAttribute('aria-label','مين يشوف الدرجات');who.add(new Option('كل ولي أمر يشوف درجة ابنه بس','own'));who.add(new Option('الكل يشوف درجات كل المجموعة','all'));
 const send=el('button','ابعت النتيجة',pb),share=el('a','',pb);
-who.onchange=xs.onchange=()=>{delete send.dataset.sure;send.textContent='ابعت النتيجة';share.textContent=''};
+who.onchange=xs.onchange=()=>{delete send.dataset.sure;delete send.dataset.sent2;send.textContent='ابعت النتيجة';share.textContent=''};
 send.onclick=()=>{const name=xs.value;if(!name)return say('اختار الامتحان الأول');const pub=who.value==='all';
 if(pub&&!send.dataset.sure){send.dataset.sure=1;send.textContent='أسماء ودرجات الكل هتظهر لكل أولياء الأمور — اضغط تاني';return}
+const already=mine.some(k=>(k.results||[]).some(x=>x.name===name&&x.at));
+if(already&&!send.dataset.sent2){send.dataset.sent2=1;const dd=(mine.flatMap(k=>(k.results||[]).filter(x=>x.name===name&&x.at).map(x=>x.at))[0]);send.textContent='الامتحان ده اتبعت قبل كده'+(dd?' ('+new Date(dd).toLocaleDateString('ar-EG')+')':'')+' — اضغط تاني لو عايز تحدّثه';return}
 const table=mine.map(k=>[k.name,((k.scores||[]).find(x=>x[0]===name)||[])[1]]).filter(x=>x[1]);
-mine.forEach(k=>{const g=((k.scores||[]).find(x=>x[0]===name)||[])[1];const rest=(k.results||[]).filter(x=>x.name!==name);k.results=[{name,mine:g||'',table:pub?table:null},...rest].slice(0,10);save(k)});
-say('النتيجة ظهرت في تقارير المجموعة');delete send.dataset.sure;send.textContent='ابعت النتيجة';
+mine.forEach(k=>{const g=((k.scores||[]).find(x=>x[0]===name)||[])[1];const rest=(k.results||[]).filter(x=>x.name!==name);k.results=[{name,mine:g||'',table:pub?table:null,at:Date.now()},...rest].slice(0,10);save(k)});
+say('النتيجة ظهرت في تقارير المجموعة');delete send.dataset.sure;delete send.dataset.sent2;send.textContent='ابعت النتيجة';
 share.textContent='ابعتها على جروب الواتساب';share.target='_blank';share.href='https://wa.me/?text='+encodeURIComponent('🏆 نتيجة '+name+'\n'+(pub?table.map(x=>x[0]+': '+x[1]).join('\n'):'النتيجة ظهرت، كل ولي أمر يدخل بالكود يشوف درجة ابنه'))};
 const delEx=el('button','🗑 امسح اسم الامتحان من القايمة',pb);
 delEx.onclick=()=>{const name=xs.value;if(!name)return say('اختار الامتحان الأول');
@@ -516,7 +534,7 @@ unsub=db.doc('reports/'+id).onSnapshot(async snap=>{
 const r=$('rep');r.replaceChildren();
 if(!snap.exists){$('pm').hidden=true;return say('مفيش تقرير بالكود ده')}
 try{const x=snap.data(),k=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(x.iv)},key,un(x.data))));
-r.replaceChildren();say('');$('pm').hidden=false;$('pr').onclick=()=>parentRec(id,k.name);$('ps').onclick=()=>{const t=$('pt').value.trim();if(!t)return say('اكتب الرسالة');$('ps').disabled=true;say('بيبعت…');db.collection('inbox').add({rid:id,name:k.name.slice(0,100),text:t,at:Date.now()}).then(()=>{$('pt').value='';say('الرسالة وصلت للمدرس')}).catch(()=>say('الرسالة ما اتبعتتش، جرّب تاني')).finally(()=>{$('ps').disabled=false})};report(k,r);
+r.replaceChildren();say('');$('pm').hidden=false;try{db.collection('visits').add({code:code,at:Date.now()})}catch(e){}$('pr').onclick=()=>parentRec(id,k.name);$('ps').onclick=()=>{const t=$('pt').value.trim();if(!t)return say('اكتب الرسالة');$('ps').disabled=true;say('بيبعت…');db.collection('inbox').add({rid:id,name:k.name.slice(0,100),text:t,at:Date.now()}).then(()=>{$('pt').value='';say('الرسالة وصلت للمدرس')}).catch(()=>say('الرسالة ما اتبعتتش، جرّب تاني')).finally(()=>{$('ps').disabled=false})};report(k,r);
 }catch(e){say('التقرير مش راضي يفتح')}},()=>say('التحميل فشل، جرّب تاني'))};
 (()=>{if(!window.firebase)return say('محتاج نت مرة واحدة علشان يفتح. اتأكد من النت وحدّث الصفحة');
 firebase.initializeApp({apiKey:"AIzaSyBmWc5UhIbtAhF0H3pUqvw-sSuKSpHsiPM",authDomain:"mr-ahmed-elessawi.firebaseapp.com",projectId:"mr-ahmed-elessawi",appId:"1:658869924572:web:a1f14e38400cf48b7d3a19"});
