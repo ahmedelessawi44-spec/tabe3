@@ -56,20 +56,20 @@ transition:opacity .22s,transform .22s;pointer-events:none;z-index:9999;max-widt
 #tst.on{opacity:1;transform:translateX(-50%) translateY(0)}
 button[data-sure="1"]{background:#b45309!important}
 
-#panel details.c{border:1px solid #e2e7f0;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 2px 8px #0000000d}
+
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) button.soft,:root:not([data-theme="light"]) h1,:root:not([data-theme="light"]) h2{color:#9cc4f5}}
+:root[data-theme="dark"] button.soft,:root[data-theme="dark"] h1,:root[data-theme="dark"] h2{color:#9cc4f5}
+#panel details.c{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0000000d}
 #panel details.c>summary{padding:11px 14px;font-weight:700;color:#fff;background:#24476f;list-style:none;cursor:pointer;border-radius:14px}
 #panel details.c[open]>summary{border-radius:14px 14px 0 0}
 #panel details.c>summary::-webkit-details-marker{display:none}
 #panel details.c>summary::marker{content:''}
-#panel details.c>.sc-body{padding:4px 10px 10px}
 .sc-navy{background:#24476f!important}
 .sc-teal{background:#1c8b80!important}
 .sc-gold{background:#a8761a!important}
 .sc-purple{background:#6a4699!important}
 .sc-red{background:#b8451f!important}
 .sc-grey{background:#5c6678!important}
-#panel .c>div{padding:7px 2px}
-#panel .c .ch{background:none}
 </style>
 </head>
 <body>
@@ -89,7 +89,6 @@ button[data-sure="1"]{background:#b45309!important}
 <div class="c"><b>رسالة لكل أولياء الأمور</b><textarea id="am" rows="3" style="width:100%;font:inherit;padding:9px" placeholder="اكتب الرسالة (سيبها فاضية وابعت عشان تمسحها)"></textarea><button id="as">ابعت للكل</button></div>
 <div class="c"><b>رسايل أولياء الأمور</b><div id="inbox">مفيش رسايل</div></div>
 </details>
-<details id="bkbox"><summary class="sum">💾 نسخة احتياطية</summary><div class="c"><button id="bk">نزّل نسخة من البيانات</button><label>رجّع طلاب ممسوحين من ملف النسخة<input type="file" id="rs" accept=".json,application/json"></label></div></details>
 <div id="filter"></div>
 <div id="list"></div>
 </section>
@@ -198,7 +197,7 @@ if(!picked)sel=today();else sel=picked;
 if(document.activeElement!==$('am')&&!$('am').dataset.typed)$('am').value=allMsg();
 f.replaceChildren();L.replaceChildren();
 if(cur&&!kids[cur])cur=null;
-$('tools').hidden=!!cur;$('bkbox').hidden=!!cur;$('q').hidden=!!cur;$('gp').hidden=grp!==null;
+$('tools').hidden=!!cur;$('q').hidden=!!cur;$('gp').hidden=grp!==null;
 const order=(a,b)=>(a.at||0)-(b.at||0)||a.name.localeCompare(b.name,'ar');
 const item=(k,i,showGroup)=>{
 const row=el('div','',L,'srow');
@@ -206,6 +205,10 @@ const nm=el('button',(i+1)+'. '+k.name+(showGroup?' — '+gn(k):'')+(score(k,sel
 nm.style.cssText='flex:1;margin:0';
 nm.onclick=()=>{cur=k.code;grp=gn(k);$('gp').value=grp;$('q').value='';draw();scrollTo(0,0)};
 const chips=el('div','',row,'chips');
+const mFee=sel.slice(0,7),isPaid=!!((k.fees||{})[mFee]);
+const fb=el('button',isPaid?'💰 دفع':'💰 لسه',row,'soft');
+fb.style.cssText='width:4.4em;margin:0;font-size:13px;padding:6px 2px;flex:none'+(isPaid?';background:#1c8b80;color:#fff;border-color:#1c8b80':'');
+fb.onclick=e=>{e.stopPropagation();k.fees=k.fees||{};if(k.fees[mFee])delete k.fees[mFee];else k.fees[mFee]=1;save(k);draw()};
 [['P','ح'],['L','ت'],['A','غ']].forEach(([v,t])=>{const b=el('button',t,chips,k.days[sel]===v?'chip onchip':'chip');b.onclick=()=>{if(k.days[sel]===v)delete k.days[sel];else k.days[sel]=v;save(k);draw()}});
 };
 const query=norm($('q').value);
@@ -217,15 +220,8 @@ if(all.length)el('h2','المجموعات',L);
 el('button','رجوع للمجموعات',f,'soft').onclick=()=>{grp=null;$('gp').value='';draw()};
 el('h2',grp,f);const t=schText((all.find(k=>gn(k)===grp&&k.sch)||{}).sch);if(t)el('div',t,f)}
 else{el('button','→ رجوع لأسماء الطلاب',f,'soft').onclick=()=>{cur=null;draw()};el('h2','👤 '+kids[cur].name,f);const t=schText(kids[cur].sch);el('div',gn(kids[cur])+(t?' — '+t:''),f)}
-if(!cur&&grp!==null){const dash=el('details','',f,'c');el('summary','📊 لوحة المجموعة',dash);
+if(!cur&&grp!==null){
 const mineAll=all.filter(k=>gn(k)===grp),mNow2=today().slice(0,7);
-let pp=0,tt=0;mineAll.forEach(k=>Object.keys(k.days||{}).filter(d=>d.startsWith(mNow2)).forEach(d=>{tt++;if(k.days[d]==='P'||k.days[d]==='L')pp++}));
-el('div','الطلاب: '+mineAll.length+' — الحضور الشهر ده: '+(tt?Math.round(pp*100/tt)+'%':'—'),dash);
-const ranked=mineAll.map(k=>[k,starsOf(k)]).sort((x,y)=>y[1]-x[1]);
-if(ranked.length){el('div','⭐ أعلى نجوم: '+ranked.slice(0,3).map(([k,v])=>k.name+' ('+v+')').join('، '),dash);
-if(ranked.length>3)el('div','أقل نجوم: '+ranked.slice(-3).reverse().map(([k,v])=>k.name+' ('+v+')').join('، '),dash)}
-const worst=mineAll.filter(k=>Object.values(k.days||{}).filter(v=>v==='A').length>=2);
-if(worst.length)el('div','غابوا أكتر من مرة: '+worst.map(k=>k.name).join('، '),dash)
 const feeC=el('details','',f,'c');el('summary','💵 شهريات الشهر',feeC);
 const paidN=mineAll.filter(k=>(k.fees||{})[mNow2]).length;
 el('div','دفعوا: '+paidN+' من '+mineAll.length,feeC);
