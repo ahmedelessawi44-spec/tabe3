@@ -207,15 +207,22 @@ const MSG_TTL=24*60*60*1000;
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
+function evParts(k,month){
+const days=sessions(k).filter(d=>d.startsWith(month));
+const PD=k.pctDay||{};
+const pv=(key,d)=>{if(k.days[d]==='A')return 0;const x=PD[d];return (x&&x[key]!=null)?Math.max(0,Math.min(100,+x[key])):100};
+const av=key=>days.length?days.reduce((a,d)=>a+pv(key,d),0)/days.length:100;
+return [
+{t:'الحضور والغياب',v:av('att')/100*30,m:30},
+{t:'الواجب',v:av('hw')/100*15,m:15},
+{t:'المذاكرة',v:av('study')/100*25,m:25},
+{t:'السلوك',v:av('beh')/100*10,m:10},
+{t:'الامتحانات',v:av('exam')/100*10,m:10},
+{t:'التحضير',v:av('prep')/100*10,m:10}]}
+function evTotal(k,month){return Math.round(evParts(k,month).reduce((a,x)=>a+x.v,0)*10)/10}
 function score(k,month){
-const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,att=[],study=[],hw=[],beh=[];
-sessions(k).filter(d=>d.startsWith(month)).forEach(d=>{const st=k.days[d],fl=(k.flags||{})[d]||{},h=((k.log||{})[d]||{}).hw;
-const b=BH.indexOf(((k.log||{})[d]||{}).bh);if(b>0&&st!=='A')beh.push([0,1,.75,.25][b]);
-if(!st)return;att.push(st==='P'?1:st==='L'?.5:0);if(st==='A')return;
-study.push(fl.nos?0:1);if(fl.nhw)hw.push(0);else if(HW.indexOf(h)>0)hw.push([0,1,.5,0][HW.indexOf(h)])});
-
-const parts=[[avg(att),30],[avg(study),20],[avg(hw),20],[avg(beh),10]].filter(x=>x[0]!==null);
-return parts.length?Math.round(parts.reduce((a,[v,w])=>a+v*w,0)*100/parts.reduce((a,x)=>a+x[1],0)):100}
+if(!sessions(k).some(d=>d.startsWith(month)))return null;
+return Math.round(evTotal(k,month))}
 
 
 function scoreBox(k,month,parent){const v=score(k,month);if(v===null)return;const c=el('div','',parent,'c sec-green');el('div','📊 التزام ومستوى الطالب',c,'ch');
@@ -266,7 +273,7 @@ $('tools').hidden=!!cur;$('q').hidden=!!cur;$('gp').hidden=grp!==null;
 const order=(a,b)=>(a.at||0)-(b.at||0)||a.name.localeCompare(b.name,'ar');
 const item=(k,i,showGroup)=>{
 const row=el('div','',L,'srow');
-const nm=el('button',(i+1)+'. '+k.name+(showGroup?' — '+gn(k):'')+(score(k,sel.slice(0,7))===null?'':' — '+score(k,sel.slice(0,7))+'%'),row,'group');
+const _m0=sel.slice(0,7),_s0=score(k,_m0),_p0=score(k,prevM(_m0)),_d0=(_s0!==null&&_p0!==null)?(_s0-_p0):null;nm=el('button',(i+1)+'. '+k.name+(showGroup?' — '+gn(k):'')+(_s0===null?'':' — '+_s0+'%')+(_d0===null||_d0===0?'':(_d0>0?' ↑+'+_d0:' ↓'+_d0)),row,'group');
 nm.style.cssText='flex:1;margin:0';
 nm.onclick=()=>{cur=k.code;grp=gn(k);$('gp').value=grp;$('q').value='';draw();scrollTo(0,0)};
 const chips=el('div','',row,'chips');
@@ -334,6 +341,36 @@ const csel=el('select','',chC);csel.add(new Option('كل ولي أمر يشوف 
 const psel=el('select','',chC);psel.add(new Option('صورتي تظهر على الشهادة','1'));psel.add(new Option('صورتي مخفية من الشهادة','0'));psel.value=String(certPhotoMode?1:0);
 psel.onchange=()=>{certPhotoMode=+psel.value;try{db.doc('cfg/app').set({certPhoto:certPhotoMode},{merge:true})}catch(e){};let i3=0;Object.values(kids).forEach(x=>{x.certPhoto=certPhotoMode;setTimeout(()=>{try{save(x)}catch(e){}},i3*120);i3++});say(certPhotoMode?'صورتك هتظهر على الشهادة':'صورتك اتخفت من الشهادة');draw()};
 csel.onchange=()=>{champMode=csel.value;try{db.doc('cfg/app').set({champ:champMode},{merge:true})}catch(e){}say('بيتطبق على كل الطلاب…');let i2=0;Object.values(kids).forEach(x=>{setTimeout(()=>{try{save(x)}catch(e){}},i2*120);i2++});setTimeout(()=>say('اتحفظ الاختيار واتطبق على كل الطلاب'),Math.min(i2,40)*120+800)};
+const gl=Object.values(kids).filter(x=>(x.group||'')===grp);
+const PBOX=[['att','الحضور والغياب',30],['hw','الواجب',15],['study','المذاكرة',25],['beh','السلوك',10],['exam','الامتحانات',10],['prep','التحضير',10]];
+const bk=el('details','',f,'c');bk.open=true;el('summary','📥 إدخال النسب للمجموعة',bk);
+el('div','نسب حصة '+dn(sel)+'. الخانة اللي تسيبها فاضية الطالب بياخد درجتها كاملة في الحصة دي.',bk,'sec');
+const blist=el('div','',bk);
+const renderBulk=()=>{blist.replaceChildren();
+if(!gl.length){el('div','مفيش طلاب في المجموعة دي',blist,'sec');return}
+gl.forEach(kk=>{const box=el('div','',blist);box.style.cssText='margin:10px 0;padding-bottom:8px;border-bottom:1px dashed var(--line)';
+const nmb=el('div',kk.name,box);nmb.style.cssText='font-size:14px;font-weight:bold;margin-bottom:6px';
+const grid=el('div','',box);grid.style.cssText='display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px';
+PBOX.forEach(([pk,pl,pmx])=>{const cell=el('div','',grid);
+const lb=el('div',pl.replace('الحضور والغياب','حضور').replace('الامتحانات','امتحان')+' '+pmx,cell);
+lb.style.cssText='font-size:11px;opacity:.7;margin-bottom:2px';
+const inp=el('input','',cell);inp.type='number';inp.min=0;inp.max=100;inp.inputMode='numeric';inp.placeholder='%';
+inp.style.cssText='width:100%;margin:0;text-align:center;padding:8px 2px;font-size:14px';
+const _dd=((kk.pctDay||{})[sel]||{})[pk];
+inp.value=(_dd!=null)?String(_dd):'';
+inp.setAttribute('aria-label',kk.name+' '+pl);
+inp.onchange=()=>{kk.pctDay=kk.pctDay||{};const day=sel;const x=kk.pctDay[day]=kk.pctDay[day]||{};const v=inp.value.trim();
+if(v===''){delete x[pk]}else{let n=+v;if(isNaN(n)){delete x[pk]}else{x[pk]=Math.max(0,Math.min(100,n))}}
+if(!Object.keys(x).length)delete kk.pctDay[day];if(!Object.keys(kk.pctDay).length)delete kk.pctDay;save(kk)}});
+})};
+renderBulk();
+const WLC=el('details','',f,'c');WLC.open=true;el('summary','⚠️ محتاج وقفة',WLC);
+const _wm=today().slice(0,7);const _wr=[];
+gl.forEach(kk=>{const ps=evParts(kk,_wm);const bad=ps.filter(p=>p.m>0&&p.v/p.m<0.5).map(p=>p.t);
+const ab=Object.keys(kk.days||{}).filter(d=>d.startsWith(_wm)&&kk.days[d]==='A').length;
+if(bad.length||ab>=2)_wr.push([kk.name,bad,ab])});
+if(!_wr.length)el('div','مفيش حد محتاج وقفة الشهر ده',WLC,'sec');
+_wr.forEach(([nmx,bad,ab])=>{const t=[...bad.map(b=>b+' واطية'),...(ab>=2?['غاب '+ab+' حصص']:[])].join(' · ');el('div','• '+nmx+' — '+t,WLC,'sec')});
 const certC=el('details','',f,'c');certC.open=true;el('summary','🏅 شهادة تقدير',certC);
 const csel2=el('select','',certC);
 const glist=Object.values(kids).filter(x=>(x.group||'')===grp);
@@ -509,6 +546,7 @@ const setDay=(key,v)=>{const day=sel;k.log=k.log||{};const x=k.log[day]=k.log[da
 const dayVal=key=>((k.log||{})[sel]||{})[key]||'';
 const pick=(label,list,key)=>{el('div',label+' في اليوم ده',c,'sec');const s=el('select','',c);s.setAttribute('aria-label',label);list.forEach(l=>s.add(new Option(l)));s.value=dayVal(key)||list[0];s.onchange=()=>setDay(key,s.value===list[0]?'':s.value)};
 pick('المستوى',LV,'level');pick('الواجب',HW,'hw');pick('السلوك',BH,'bh');
+
 el('div','رسالة خاصة لولي الأمر ده',c,'sec');const pm=el('textarea','',c);pm.rows=2;pm.value=k.pm||'';
 const pms=el('button','ابعت الرسالة',c);
 pms.onclick=()=>{const v=pm.value.trim();const go=()=>{k.pm=v;k.pmAt=Date.now();if(v)k.msgs=[{k:'pm',t:v,at:k.pmAt},...(k.msgs||[])].slice(0,60);save(k);draw()};
@@ -658,26 +696,7 @@ const _evFill=el('i','',_evBar);_evFill.style.cssText='display:block;height:100%
 const _evRows=el('div','',_evBox);
 const _evCalc=(examPart)=>{
 try{
-const parts=[];
-let th=[];
-(k.scores||[]).forEach(x=>{const m=String(x[1]||'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).match(/^\s*([\d.]+)\s*(?:من|\/)\s*([\d.]+)\s*$/);if(m&&+m[2]>0)th.push(+m[1]/+m[2])});
-parts.push({t:'الامتحانات الورقية',v:th.length?(th.reduce((a,b)=>a+b,0)/th.length)*30:30,m:30});
-let hw=[];
-Object.keys(k.flags||{}).forEach(d=>{const v=((k.flags||{})[d]||{}).hw;if(v===HW[1])hw.push(1);else if(v===HW[2])hw.push(.6);else if(v===HW[3])hw.push(0)});
-parts.push({t:'الواجب',v:hw.length?(hw.reduce((a,b)=>a+b,0)/hw.length)*15:15,m:15});
-let at=[];
-Object.keys(k.days||{}).forEach(d=>{const v=(k.days||{})[d];if(v==='P'||v==='L')at.push(1);else if(v==='A')at.push(0)});
-parts.push({t:'الحضور والغياب',v:at.length?(at.reduce((a,b)=>a+b,0)/at.length)*15:15,m:15});
-let bh=[];
-Object.keys(k.flags||{}).forEach(d=>{const v=((k.flags||{})[d]||{}).bh;if(v===BH[1])bh.push(1);else if(v===BH[2])bh.push(.8);else if(v===BH[3])bh.push(.4)});
-parts.push({t:'السلوك',v:bh.length?(bh.reduce((a,b)=>a+b,0)/bh.length)*10:10,m:10});
-let sd=[];
-Object.keys(k.flags||{}).forEach(d=>{const f=(k.flags||{})[d]||{};if(f.nos!==undefined||f.hw!==undefined||f.bh!==undefined||f.npr!==undefined)sd.push(f.nos?0:1)});
-parts.push({t:'المذاكرة',v:sd.length?(sd.reduce((a,b)=>a+b,0)/sd.length)*18:18,m:18});
-let pr=[];
-Object.keys(k.flags||{}).forEach(d=>{const f=(k.flags||{})[d]||{};if(f.npr!==undefined||f.hw!==undefined||f.bh!==undefined||f.nos!==undefined)pr.push(f.npr?0:1)});
-parts.push({t:'التحضير',v:pr.length?(pr.reduce((a,b)=>a+b,0)/pr.length)*7:7,m:7});
-parts.push({t:'الامتحانات الإلكترونية',v:examPart,m:5});
+const parts=evParts(k,today().slice(0,7));
 const tot=parts.reduce((a,b)=>a+b.v,0);
 _evNum.textContent=String(Math.round(tot*10)/10).replace('.0','');
 try{_scoreLine.textContent='مستواه: '+Math.round(tot)+' من 100'}catch(e){}
