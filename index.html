@@ -615,7 +615,7 @@ if((k.scores||[]).length){[...(k.scores||[])].sort((x,y)=>String(y[2]||'').local
 el('b','إلكتروني',EXC);
 const ebox=el('div','',EXC);
 const gq=(f,v)=>db.collection('grades').where(f,'==',v).get().catch(()=>({docs:[]}));
-return db.doc('reports/_exams').get().then(s3=>{const list=(s3.exists&&(s3.data().list||[]))||[];
+db.doc('reports/_exams').get().then(s3=>{const list=(s3.exists&&(s3.data().list||[]))||[];
 const mine=list.filter(x=>!x.g||x.g===(k.group||''));
 if(!mine.length){ebox.textContent='مفيش امتحانات إلكترونية لسه';return}
 const _td=today();
@@ -641,6 +641,16 @@ if(st==='open'&&(_d1||_d2)){const n2=el('div','📅 متاح لحد '+dn(_d2||_d
 }).catch(()=>{try{ebox.textContent='مش قادر أجيب الامتحانات'}catch(e){}})}catch(e){}
 try{const _b=$('pmBtn');if(_b)_b.hidden=false}catch(e){}
 const head=card('👤 بيانات الطالب','sec-navy');el('h2',k.name,head);if(k.group)el('div','المجموعة: '+k.group,head);
+const _statLine=el('div','',head);_statLine.style.cssText='font-size:14px;margin-top:8px;font-weight:bold';
+const _scoreLine=el('div','',head);_scoreLine.style.cssText='font-size:15px;margin-top:4px;font-weight:bold;color:#1c8b80';
+const _hwLine=el('div','',head);_hwLine.style.cssText='font-size:14px;margin-top:4px;font-weight:bold';
+try{const _mm2=today().slice(0,7);const _fs=Object.keys(k.flags||{}).filter(d=>d.slice(0,7)===_mm2);
+const _hwv=_fs.map(d=>((k.flags||{})[d]||{}).hw).filter(Boolean);
+const _c1=_hwv.filter(v=>v===HW[1]).length,_c2=_hwv.filter(v=>v===HW[2]).length,_c3=_hwv.filter(v=>v===HW[3]).length;
+_hwLine.textContent=_hwv.length?('الواجب: عمله '+_c1+' · أحيانًا '+_c2+' · ما عملوش '+_c3):'الواجب: لسه ما اتحددش';}catch(e){}
+try{const _mm=today().slice(0,7);const _ds=Object.keys(k.days||{}).filter(d=>d.slice(0,7)===_mm);
+const _p=_ds.filter(d=>k.days[d]==='P').length,_l=_ds.filter(d=>k.days[d]==='L').length,_aa=_ds.filter(d=>k.days[d]==='A').length;
+_statLine.textContent=_ds.length?('حضر '+_p+' · تأخر '+_l+' · غاب '+_aa+' من '+_ds.length+' حصة'):'لسه مفيش تحضير الشهر ده';}catch(e){}
 const _evBox=card('🎯 التقييم من 100','sec-gold');
 const _evNum=el('div','',_evBox);_evNum.style.cssText='font-size:36px;font-weight:bold;text-align:center;margin:2px 0 6px;color:#0b2545';
 const _evBar=el('div','',_evBox);_evBar.style.cssText='height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-bottom:10px';
@@ -670,6 +680,7 @@ parts.push({t:'التحضير',v:pr.length?(pr.reduce((a,b)=>a+b,0)/pr.length)*7
 parts.push({t:'الامتحانات الإلكترونية',v:examPart,m:5});
 const tot=parts.reduce((a,b)=>a+b.v,0);
 _evNum.textContent=String(Math.round(tot*10)/10).replace('.0','');
+try{_scoreLine.textContent='مستواه: '+Math.round(tot)+' من 100'}catch(e){}
 _evFill.style.width=Math.min(100,Math.max(0,tot))+'%';
 _evRows.replaceChildren();
 parts.forEach(pp=>{const row=el('div','',_evRows,'r');
