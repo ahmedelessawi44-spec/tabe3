@@ -273,7 +273,8 @@ const _gs0=[...new Set(all.map(x=>x.group).filter(Boolean))];
 const _tg0=_gs0.map(g=>{const k0=all.find(x=>gn(x)===g&&x.sch&&x.sch.d&&x.sch.d.length);const sch=k0?k0.sch:null;
 return {g,sch,on:!!(sch&&sch.d.includes(_wd0)),t:sch?((sch.ts||{})[_wd0]||sch.t):''}}).filter(x=>x.on)
 .sort((a,b)=>String(a.t||'99').localeCompare(String(b.t||'99')));
-if(_tg0.length){const _tc=el('div','',f,'c');el('div','📅 حصص النهاردة — '+dn(_td0),_tc,'ch');
+if(true){const _tc=el('div','',f,'c');el('div','📅 حصص النهاردة — '+dn(_td0),_tc,'ch');
+if(!_tg0.length)el('div','مفيش حصص النهاردة',_tc,'sec');
 _tg0.forEach(o=>{const row=el('div','',_tc,'r');row.style.cssText='display:flex;align-items:center;gap:8px;margin:7px 0';
 const nmx=el('span',o.g,row);nmx.style.cssText='flex:1;font-size:14px;font-weight:bold;min-width:0';
 const tmx=el('span',o.t?hm(o.t):'',row);tmx.style.cssText='font-size:13px;opacity:.75;white-space:nowrap';
