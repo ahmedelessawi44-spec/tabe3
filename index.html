@@ -209,6 +209,7 @@ Object.keys(k.flags||{}).forEach(d=>{const f=k.flags[d]||{};if(!f.nhw&&!f.nos)t+
 return Math.round(t)};function scoreBox(k,month,parent){const v=score(k,month);if(v===null)return;const c=el('div','',parent,'c sec-green');el('div','📊 التزام ومستوى الطالب',c,'ch');
 el('div','النسبة: '+v+'%',c,'sec');if(v!==null){const i=el('i','',el('div','',c,'bar'));i.style.width=v+'%';if(v<50)i.style.background='#d9480f';else if(v<75)i.style.background='#f2b705'}el('small','عن شهر '+new Date(month+'-15').toLocaleDateString('ar-EG',{month:'long'}),c)}
 let champMode='own';
+let certPhotoMode=1;
 const scOf=(x,m)=>sessions(x).some(d=>d.startsWith(m))?score(x,m):null;
 function champRows(){const m=today().slice(0,7);const gs=[...new Set(Object.values(kids).map(x=>x.group||''))];
 return gs.map(g=>{const list=Object.values(kids).filter(x=>(x.group||'')===g).map(x=>[x.name,scOf(x,m)]).filter(r=>r[1]!==null).sort((a,b)=>b[1]-a[1]);return list.length?[g,list[0][0],list[0][1]]:null}).filter(Boolean).sort((a,b)=>b[2]-a[2]).slice(0,40)}
@@ -318,6 +319,8 @@ rkAll.forEach((r,i)=>{const row=el('div',(i+1)+'. '+r[0]+' — '+(r[1]===null?'�
 if(champOne){const champK=Object.values(kids).find(x=>(x.group||'')===grp&&x.name===champOne[0]);
 if(champK){const pz=el('input','',chC);pz.placeholder='🏆 جائزة البطل — اكتب اللي انت عايزه';pz.value=champK.prize||'';pz.onchange=()=>{champK.prize=pz.value.trim();save(champK);say('اتحفظت جائزة البطل')}}}
 const csel=el('select','',chC);csel.add(new Option('كل ولي أمر يشوف بطل مجموعته بس','own'));csel.add(new Option('يشوف أبطال كل المجموعات','all'));csel.value=champMode;
+const psel=el('select','',chC);psel.add(new Option('صورتي تظهر على الشهادة','1'));psel.add(new Option('صورتي مخفية من الشهادة','0'));psel.value=String(certPhotoMode?1:0);
+psel.onchange=()=>{certPhotoMode=+psel.value;try{db.doc('cfg/app').set({certPhoto:certPhotoMode},{merge:true})}catch(e){};let i3=0;Object.values(kids).forEach(x=>{x.certPhoto=certPhotoMode;setTimeout(()=>{try{save(x)}catch(e){}},i3*120);i3++});say(certPhotoMode?'صورتك هتظهر على الشهادة':'صورتك اتخفت من الشهادة');draw()};
 csel.onchange=()=>{champMode=csel.value;try{db.doc('cfg/app').set({champ:champMode},{merge:true})}catch(e){}say('بيتطبق على كل الطلاب…');let i2=0;Object.values(kids).forEach(x=>{setTimeout(()=>{try{save(x)}catch(e){}},i2*120);i2++});setTimeout(()=>say('اتحفظ الاختيار واتطبق على كل الطلاب'),Math.min(i2,40)*120+800)};
 const certC=el('details','',f,'c');certC.open=true;el('summary','🏅 شهادة تقدير',certC);
 const csel2=el('select','',certC);
@@ -530,25 +533,26 @@ g.strokeStyle='#e2cf9f';g.lineWidth=3;g.strokeRect(72,72,936,1206);
 const F=w=>'bold '+w+'px "Segoe UI",Tahoma,Arial';
 const N=w=>w+'px "Segoe UI",Tahoma,Arial';
 const cx=540;g.textAlign='center';
+const showP=(k.certPhoto!==undefined&&k.certPhoto!==null&&k.certPhoto!=='')?!!+k.certPhoto:!!certPhotoMode;
+const dy=showP?0:-92,Y=v=>v+dy;
 const cy=184,ph=202;
-rr(g,cx-ph/2,cy-ph/2,ph,ph,18);g.save();g.clip();
+if(showP){rr(g,cx-ph/2,cy-ph/2,ph,ph,18);g.save();g.clip();
 if(IMG_T.complete&&IMG_T.naturalWidth){g.drawImage(IMG_T,cx-ph/2,cy-ph/2,ph,ph)}else{g.fillStyle='#efe2c2';g.fillRect(cx-ph/2,cy-ph/2,ph,ph)}
-g.restore();
-rr(g,cx-ph/2,cy-ph/2,ph,ph,18);g.strokeStyle='#bf9a56';g.lineWidth=5;g.stroke();
-g.fillStyle='#0b2545';g.font=F(50);g.fillText('شهادة تميز',cx,342);
+g.restore();rr(g,cx-ph/2,cy-ph/2,ph,ph,18);g.strokeStyle='#bf9a56';g.lineWidth=5;g.stroke();}
+g.fillStyle='#0b2545';g.font=F(50);g.fillText('شهادة تميز',cx,Y(342));
 const ptxt='شهادة إلكترونية';g.font=F(24);const pw=g.measureText(ptxt).width+52;
-rr(g,cx-pw/2,366,pw,44,22);g.fillStyle='#f6e9c8';g.fill();g.strokeStyle='#dcc38a';g.lineWidth=1.5;g.stroke();
-g.fillStyle='#8a6d2f';g.fillText(ptxt,cx,396);
-g.fillStyle='#5b6b85';g.font=N(26);g.fillText('أ. أحمد العيسوي — مدرس العلوم المتكاملة',cx,466);
-g.strokeStyle='#bf9a56';g.lineWidth=3;g.beginPath();g.moveTo(360,502);g.lineTo(720,502);g.stroke();
-g.fillStyle='#bf9a56';g.font=F(64);g.fillText(k.name,cx,576);
-g.fillStyle='#0b2545';g.font=N(30);g.fillText(k.group||'',cx,644);
+rr(g,cx-pw/2,Y(366),pw,44,22);g.fillStyle='#f6e9c8';g.fill();g.strokeStyle='#dcc38a';g.lineWidth=1.5;g.stroke();
+g.fillStyle='#8a6d2f';g.fillText(ptxt,cx,Y(396));
+g.fillStyle='#5b6b85';g.font=N(26);g.fillText('أ. أحمد العيسوي — مدرس العلوم المتكاملة',cx,Y(466));
+g.strokeStyle='#bf9a56';g.lineWidth=3;g.beginPath();g.moveTo(360,Y(502));g.lineTo(720,Y(502));g.stroke();
+g.fillStyle='#bf9a56';g.font=F(64);g.fillText(k.name,cx,Y(576));
+g.fillStyle='#0b2545';g.font=N(30);g.fillText(k.group||'',cx,Y(644));
 const pv=score(k,today().slice(0,7));
-g.fillStyle='#0b2545';g.font=F(104);g.direction='ltr';g.fillText(pv===null?'—':pv+'%',cx,734);g.direction='rtl';
-g.fillStyle='#5b6b85';g.font=N(26);g.fillText('نسبة الالتزام والمستوى في '+new Date(today().slice(0,7)+'-15').toLocaleDateString('ar-EG',{month:'long',year:'numeric'}),cx,786);
+g.fillStyle='#0b2545';g.font=F(104);g.direction='ltr';g.fillText(pv===null?'—':pv+'%',cx,Y(734));g.direction='rtl';
+g.fillStyle='#5b6b85';g.font=N(26);g.fillText('نسبة الالتزام والمستوى في '+new Date(today().slice(0,7)+'-15').toLocaleDateString('ar-EG',{month:'long',year:'numeric'}),cx,Y(786));
 const rk=(k.rank||[]),ri=rk.findIndex(z=>z[0]===k.name);
-if(ri>=0){g.fillStyle='#5b6b85';g.font=N(26);g.fillText('الترتيب: '+(ri+1)+' من '+rk.length+' في المجموعة',cx,834)}
-if(ri===0){g.fillStyle='#bf9a56';g.font=F(40);g.fillText('بطل المجموعة',cx,896)}else if(ri===1){g.fillStyle='#bf9a56';g.font=F(36);g.fillText('التاني في المجموعة',cx,896)}
+if(ri>=0){g.fillStyle='#5b6b85';g.font=N(26);g.fillText('الترتيب: '+(ri+1)+' من '+rk.length+' في المجموعة',cx,Y(834))}
+if(ri===0){g.fillStyle='#bf9a56';g.font=F(40);g.fillText('بطل المجموعة',cx,Y(896))}else if(ri===1){g.fillStyle='#bf9a56';g.font=F(36);g.fillText('التاني في المجموعة',cx,Y(896))}
 g.strokeStyle='#e2cf9f';g.lineWidth=2;g.beginPath();g.moveTo(390,944);g.lineTo(690,944);g.stroke();
 const qx=660,qy=1040,qs=124;
 rr(g,qx-qs/2-8,qy-qs/2-8,qs+16,qs+16,10);g.fillStyle='#ffffff';g.fill();g.strokeStyle='#dcc38a';g.lineWidth=2;g.stroke();
@@ -573,9 +577,12 @@ else{const rk2=((k.rankM===today().slice(0,7)&&(k.rank||[]).length)?k.rank:[]).s
 if(rk2.length){rk2.forEach((r,i)=>{const ln=el('div',(i===0?'الأول: ':'التاني: ')+r[0]+' — '+r[1]+'%',cc,'msg');if(r[0]===k.name){ln.style.fontWeight='bold';ln.style.background='rgba(20,108,67,.15)';ln.style.borderRadius='8px';ln.style.padding='4px 8px'}})}
 else{const mn=chs.find(r=>r[0]===(k.group||''));if(mn)el('div',mn[1]+' — '+mn[2]+'%',cc,'msg');else cc.remove()}}}
 const certCard=card('🏅 شهادة الشهر','sec-gold');
-el('div','شهادة جاهزة فيها اسم ابنك ونسبته وترتيبه — يقدر يحفظها ويبعتها',certCard,'sec');
 const myRi=(k.rankM===today().slice(0,7)&&(k.rank||[]).length)?(k.rank||[]).findIndex(z=>z[0]===k.name):-1;
-if(myRi>1){const enc=el('div','شد على ابنك علشان ياخد الشهادة الشهر الجاي',certCard,'sec');enc.style.cssText='font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:8px;margin-top:6px'}
+const hasCert=(myRi===0||myRi===1);
+if(!hasCert){const enc=el('div','شد على ابنك علشان ياخد الشهادة الشهر الجاي',certCard,'sec');enc.style.cssText='font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:8px;margin-top:6px';
+el('div','الشهادة بتنزل لأول مركزين في المجموعة كل شهر',certCard,'sec')}
+if(hasCert){
+el('div','شهادة جاهزة فيها اسم ابنك ونسبته وترتيبه — يقدر يحفظها ويبعتها',certCard,'sec');
 const certOut=el('div','',certCard);
 try{
 const cv=certDraw(k);
@@ -590,6 +597,7 @@ else{say('المشاركة المباشرة مش متاحة على المتصف�
 const dl=el('a','حفظ الشهادة',certWrap);dl.href=url;dl.download='شهادة-'+k.name+'.png';dl.style.cssText='display:block;text-align:center;padding:11px;border-radius:10px;background:#1c8b80;color:#fff;margin-top:10px;text-decoration:none;font-weight:bold';
 el('div','أو اضغط مطولاً على الصورة لحفظها',certWrap,'sec');
 }catch(e){el('div','الشهادة ما اتعملتش',certCard,'sec')}
+}
 const head=card('👤 بيانات الطالب','sec-navy');el('h2',k.name,head);if(k.group)el('div','المجموعة: '+k.group,head);
 const days=Object.entries(k.days).sort().reverse();
 const ses=sessions(k);
@@ -708,7 +716,7 @@ r.replaceChildren();say('');$('pm').hidden=false;try{db.collection('visits').add
 (()=>{if(!window.firebase)return say('محتاج نت مرة واحدة علشان يفتح. اتأكد من النت وحدّث الصفحة');
 firebase.initializeApp({apiKey:"AIzaSyBmWc5UhIbtAhF0H3pUqvw-sSuKSpHsiPM",authDomain:"mr-ahmed-elessawi.firebaseapp.com",projectId:"mr-ahmed-elessawi",appId:"1:658869924572:web:a1f14e38400cf48b7d3a19"});
 db=firebase.firestore();
-db.doc('cfg/app').get().then(d=>{if(d.exists&&d.data()&&d.data().champ)champMode=d.data().champ;if(typeof draw==='function'&&!$('panel').hidden)draw()}).catch(()=>{});
+db.doc('cfg/app').get().then(d=>{if(d.exists&&d.data()&&d.data().champ)champMode=d.data().champ;if(d.exists&&d.data()&&d.data().certPhoto!==undefined)certPhotoMode=d.data().certPhoto;if(typeof draw==='function'&&!$('panel').hidden)draw()}).catch(()=>{});
 window.__appReady=1;setTimeout(function(){var p=window.__pending;if(p==='see'){window.__pending='';var b=$('see');if(b)b.click()}else if(p==='teach'){window.__pending='';var t2=$('teach');if(t2)t2.click()}},50);
 $('home').hidden=false;say('');
 db.doc('reports/_photo').onSnapshot(s=>{const u=s.exists&&s.data().src;if(u&&u.startsWith('data:image/jpeg')){$('ph').src=u;$('ph').hidden=false}},()=>{});
