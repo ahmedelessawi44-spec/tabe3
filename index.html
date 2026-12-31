@@ -615,47 +615,30 @@ if((k.scores||[]).length){[...(k.scores||[])].sort((x,y)=>String(y[2]||'').local
 el('b','إلكتروني',EXC);
 const ebox=el('div','',EXC);
 const gq=(f,v)=>db.collection('grades').where(f,'==',v).get().catch(()=>({docs:[]}));
-Promise.all([gq('code',k.code||''),gq('name',k.name||'')]).then(([qa,qb])=>{
-const seen={};[...qa.docs,...qb.docs].forEach(d=>{const g=d.data();if(g&&g.exam)seen[String(g.exam).trim()]=g});
 return db.doc('reports/_exams').get().then(s3=>{const list=(s3.exists&&(s3.data().list||[]))||[];
 const mine=list.filter(x=>!x.g||x.g===(k.group||''));
 if(!mine.length){ebox.textContent='مفيش امتحانات إلكترونية لسه';return}
-const FORM_EI={'1FAIpQLSdRvx0CxeShDXlcT2wPb_wQNTL0XJ48GJCuHTUh2X0tH6FL-Q':'1075828605'};
-const examUrl=x=>{try{const u=new URL(x.l);const mm=u.pathname.match(/\/d\/e\/([^\/]+)\//);const fid=mm?mm[1]:'';const ei=x.ei||FORM_EI[fid];if(ei&&k.name){u.searchParams.set('usp','pp_url');u.searchParams.set('entry.'+ei,k.name)}return u.toString()}catch(e){return x.l}};
-const _td=today();const _names={};
-const _nm=t=>String(t||'').replace(/[إأآٱ]/g,'ا').replace(/[ىي]/g,'ي').replace(/[ةه]/g,'ه').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[^\u0621-\u064Aa-zA-Z0-9]/g,'').toLowerCase();
-const _gk=Object.keys(seen),_used={},assign={};
-mine.forEach(x=>{const k=_nm(x.n);const hit=_gk.find(q=>!_used[q]&&_nm(q)===k);if(hit){assign[x.n]=seen[hit];_used[hit]=1}});
-const _tok=t=>String(t||'').split(/[^\u0621-\u064Aa-zA-Z0-9]+/).map(w=>w.replace(/^ال/,'')).filter(w=>w.length>=4&&w!=='امتحان'&&w!=='اختبار');
-mine.forEach(x=>{if(assign[x.n])return;const kt=_tok(x.n);if(!kt.length)return;const hit=_gk.find(q=>{if(_used[q])return false;return _tok(q).some(w=>kt.indexOf(w)>=0)});if(hit){assign[x.n]=seen[hit];_used[hit]=1}});
-mine.slice().reverse().forEach(x=>{_names[String(x.n).trim()]=1;
+const _td=today();
+mine.slice().reverse().forEach(x=>{
 const row=el('div','',ebox,'r');row.style.cssText='display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:nowrap';
-const t=el('span','📝 '+x.n+(x.g?' — '+x.g:''),row);t.style.cssText='flex:1 1 auto;min-width:0;font-weight:bold;font-size:15px;line-height:1.35'
+const t=el('span','📝 '+x.n+(x.g?' — '+x.g:''),row);t.style.cssText='flex:1 1 auto;min-width:0;font-weight:bold;font-size:15px;line-height:1.35';
 const a=el('button','ادخل الامتحان',row);a.style.cssText='padding:10px 14px;border-radius:10px;background:#1c8b80;color:#fff;border:0;font:inherit;font-weight:bold;cursor:pointer;white-space:nowrap;flex:0 0 auto;align-self:center;width:auto;max-width:46%';
-const g=assign[x.n]||null;
 const _ek='examonce_'+(k.code||k.name||'')+'_'+String(x.n).trim();let _done=false;try{_done=localStorage.getItem(_ek)==='1'}catch(e){}
-const _d1=x.d1||x.d||'',_d2=x.d2||x.d||'';const st=x.off?'closed':((!_d1&&!_d2)?'open':(_d1&&_td<_d1?'before':((_d2&&_td>_d2)?'after':'open')));
-let lbl='',red=false,lock=false;
-if(g){lbl='درجتك: '+g.score+' من '+g.total}
-else if(st==='closed'){lbl='مقفول';lock=true}
-else if(st==='before'){lbl='يفتح '+dn(_d1);lock=true}
-else if(st==='after'){if(_done){lbl='مستني الدرجة';lock=true}else{lbl='صفر';red=true;lock=true}}
-else if(_done){lbl='مستني الدرجة';lock=true}
-if(lock){a.textContent=(st==='before'||st==='closed'?'🔒 مقفول':(st==='after'&&!g&&!_done?'⌛ خلص':'✔ دخلت'));a.style.background='#5c6b7a';a.style.cursor='default'}
-const b=el('span',lbl||'لسه',row);
-b.style.cssText='margin-right:8px;font-weight:bold;white-space:nowrap;'+(g?'color:#1c8b80':(red?'color:#a4441c':'font-size:13px;opacity:.75'));
-a.onclick=()=>{if(lock){say(st==='closed'?'الامتحان مقفول دلوقتي':(st==='before'?('الامتحان بيفتح '+dn(_d1)):(st==='after'?'الامتحان قفل، اليوم خلص':'انت دخلت الامتحان خلاص')));return}
+const _d1=x.d1||x.d||'',_d2=x.d2||x.d||'';
+const st=x.off?'closed':((!_d1&&!_d2)?'open':(_d1&&_td<_d1?'before':((_d2&&_td>_d2)?'after':'open')));
+let note='',lock=false;
+if(st==='closed'){note='مقفول';lock=true}
+else if(st==='before'){note='يفتح '+dn(_d1);lock=true}
+else if(st==='after'){note='اليوم خلص';lock=true}
+else if(_done){note='دخلت الامتحان';lock=true}
+if(lock){a.textContent=(st==='before'||st==='closed')?'🔒 مقفول':'✔ تم';a.style.background='#5c6b7a';a.style.cursor='default'}
+const b=el('span',note,row);b.style.cssText='margin-right:8px;font-weight:bold;white-space:nowrap;'+(lock?'font-size:13px;opacity:.75':'color:#1c8b80');
+a.onclick=()=>{if(lock){say(st==='closed'?'الامتحان مقفول دلوقتي':(st==='before'?('الامتحان بيفتح '+dn(_d1)):(st==='after'?'الامتحان خلص':'انت دخلت الامتحان خلاص')));return}
 try{localStorage.setItem(_ek,'1')}catch(e){}
-a.textContent='✔ دخلت';a.style.background='#5c6b7a';a.style.cursor='default';lock=true;b.textContent='مستني الدرجة';b.style.color='';b.style.fontSize='13px';b.style.opacity='.75';
+a.textContent='✔ تم';a.style.background='#5c6b7a';a.style.cursor='default';lock=true;b.textContent='دخلت الامتحان';b.style.color='';b.style.fontSize='13px';b.style.opacity='.75';
 try{window.open(examUrl(x),'_blank','noopener')}catch(e){location.href=examUrl(x)}};
 if(st==='open'&&(_d1||_d2)){const n2=el('div','📅 متاح لحد '+dn(_d2||_d1),ebox,'sec');n2.style.cssText='font-size:12px;opacity:.65;margin:-4px 0 6px'}});
-Object.keys(seen).forEach(nm=>{if(_used[nm])return;const gg=seen[nm];const row=el('div','',ebox,'r');row.style.cssText='display:flex;align-items:center;gap:8px;margin:8px 0';
-const t=el('span','📝 '+nm,row);t.style.cssText='flex:1;font-weight:bold';
-const b=el('span','درجتك: '+gg.score+' من '+gg.total,row);b.style.cssText='font-weight:bold;white-space:nowrap;color:#1c8b80'})
-try{const _c2=[],_l2=[];mine.forEach(x=>{const g2=assign[x.n];const _dd=x.d2||x.d||'';const _due=!_dd||_td>=_dd;
-if(g2&&+g2.total>0){_c2.push(+g2.score/+g2.total)}
-else if(_due&&!x.off){_c2.push(0)}});
-_evCalc(_c2.length?(_c2.reduce((a,b4)=>a+b4,0)/_c2.length)*5:5);}catch(e){}})}).catch(()=>{try{ebox.textContent='مش قادر أجيب الامتحانات'}catch(e){}})}catch(e){}
+}).catch(()=>{try{ebox.textContent='مش قادر أجيب الامتحانات'}catch(e){}})}catch(e){}
 try{const _b=$('pmBtn');if(_b)_b.hidden=false}catch(e){}
 const head=card('👤 بيانات الطالب','sec-navy');el('h2',k.name,head);if(k.group)el('div','المجموعة: '+k.group,head);
 const _evBox=card('🎯 التقييم من 100','sec-gold');
