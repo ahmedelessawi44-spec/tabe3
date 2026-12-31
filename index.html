@@ -753,7 +753,10 @@ if(paidMonths.length){const fcard=card('💵 الشهرية','sec-teal');paidMon
 if((k.voices||[]).length){const g=card('🎤 رسايل صوتية من المدرس','sec-teal');[...k.voices].reverse().forEach(v=>voiceView(k.code,v,g))}
 if((k.photos||[]).length){const g=card('📸 صور من المدرس','sec-teal');[...k.photos].reverse().forEach(ph=>photoView(k.code,ph,g))}
 const months=[...new Set(ses.map(d=>d.slice(0,7)))].filter(m=>m!==month);
-if(months.length){const h=card('🗂 الشهور اللي فاتت','sec-navy');months.forEach(m=>{const x=days.filter(d=>d[0].startsWith(m)),det=el('details','',h,'sec');el('summary',mn(m)+(score(k,m)===null?'':' — '+score(k,m)+'%')+' — حضر '+count(x,'P')+'، متأخر '+count(x,'L')+'، غاب '+count(x,'A'),det);ses.filter(d=>d.startsWith(m)).forEach(d=>el('div',line(k,d),det))})}}
+if(months.length){const h=card('🗂 الشهور اللي فاتت','sec-navy');months.forEach(m=>{const x=days.filter(d=>d[0].startsWith(m)),det=el('details','',h,'sec');el('summary',mn(m)+(score(k,m)===null?'':' — '+score(k,m)+'%')+' — حضر '+count(x,'P')+'، متأخر '+count(x,'L')+'، غاب '+count(x,'A'),det);ses.filter(d=>d.startsWith(m)).forEach(d=>el('div',line(k,d),det))})}
+try{const _ORD=[['بيانات الطالب',0],['التقييم من 100',1],['ترتيب المجموعة',2],['بطل المجموعة',3]];
+const _key=n=>{try{const ch=n.querySelector(':scope > .ch');const t=ch?ch.textContent:'';for(const [ss,ii] of _ORD)if(t.indexOf(ss)>=0)return ii}catch(e){}return 99};
+[...r.children].map((n,i)=>({n:n,i:i,kk:_key(n)})).sort((a,b)=>a.kk-b.kk||a.i-b.i).forEach(o=>r.append(o.n))}catch(e){}}
 $('q').oninput=()=>draw();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('panel').hidden&&!picked&&sel!==today())draw()});
 $('am').oninput=()=>{$('am').dataset.typed=1};
