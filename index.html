@@ -103,7 +103,7 @@ body.tmode #swBack{display:block}
 <div class="c"><b>إضافة طالب</b><input id="nm" placeholder="اسم الطالب"><input id="gp" placeholder="المجموعة (مثال: تانية إعدادي - السبت)"><button id="add">ضيف</button><div class="sec"><b>أو ضيف أسماء كتير مرة واحدة</b><textarea id="nmany" rows="4" placeholder="الصق الأسماء، كل اسم في سطر"></textarea><button id="addmany" class="soft">ضيف الأسماء كلها</button></div></div>
 <div class="c"><b>رسالة لكل أولياء الأمور</b><textarea id="am" rows="3" style="width:100%;font:inherit;padding:9px" placeholder="اكتب الرسالة (سيبها فاضية وابعت عشان تمسحها)"></textarea><button id="as">ابعت للكل</button></div>
 <div class="c"><b>📝 امتحانات إلكترونية</b><div id="examList">مفيش امتحانات</div>
-<input id="exn" placeholder="اسم الامتحان (اختياري، تقدر تسيبه فاضي)"><input id="exl" placeholder="لينك الامتحان (Google Forms)" dir="ltr"><input id="exg" list="exGroups" placeholder="المجموعة (سيبه فاضي لكل المجموعات)"><datalist id="exGroups"></datalist><label class="sec" style="display:block;font-size:13px">يفتح يوم<input type="date" id="exd"></label><label class="sec" style="display:block;font-size:13px">ويقفل يوم (لو سيبته فاضي يفضل مفتوح)<input type="date" id="exd2"></label><button id="exadd">ضيف الامتحان</button></div>
+<input id="exn" placeholder="اسم الامتحان (اختياري، تقدر تسيبه فاضي)"><input id="exl" placeholder="لينك الامتحان (Google Forms)" dir="ltr"><input id="exg" list="exGroups" placeholder="المجموعة"><datalist id="exGroups"></datalist><label class="sec" style="display:block;font-size:13px">يفتح يوم<input type="date" id="exd"></label><label class="sec" style="display:block;font-size:13px">ويقفل يوم (لو سيبته فاضي يفضل مفتوح)<input type="date" id="exd2"></label><button id="exadd">ضيف الامتحان</button></div>
 
 </details>
 <details class="c" id="msgs"><summary>📨 رسايل أولياء الأمور (<span id="msgCount">0</span>)</summary><div id="inbox">مفيش رسايل</div></details>
@@ -802,7 +802,7 @@ try{$('examClose').onclick=()=>{const b=$('examBox');b.hidden=true;try{$('examFr
 try{const _pb=$('pmBtn');if(_pb)_pb.onclick=()=>{const pm=$('pm');pm.hidden=!pm.hidden;_pb.textContent=pm.hidden?'✉️ ابعت رسالة للمدرس':'✖ اقفل'}}catch(e){}
 let EXAMS=[];
 const fillExGroups=()=>{try{const dl=$('exGroups');if(!dl)return;const gs=[];(kids||[]).forEach(x=>{const g=(x.group||'').trim();if(g&&gs.indexOf(g)<0)gs.push(g)});gs.sort();dl.replaceChildren();gs.forEach(g=>{const o=document.createElement('option');o.value=g;dl.append(o)})}catch(e){}};
-const renderExams=()=>{fillExGroups();const box=$('examList');if(!box)return;box.replaceChildren();
+const renderExams=()=>{fillExGroups();try{const _g=$('exg');if(_g&&!_g.value&&grp)_g.value=grp}catch(e){}const box=$('examList');if(!box)return;box.replaceChildren();
 if(!EXAMS.length){box.textContent='مفيش امتحانات';return}
 EXAMS.forEach((x,i)=>{const row=el('div','',box,'r');const t=el('span',x.n+(x.g?' — '+x.g:''),row);t.style.flex='1';
 const a=el('a','فتح',row);a.href=x.l;a.target='_blank';a.rel='noopener';a.style.cssText='margin:0 8px;color:#1c8b80;font-weight:bold';
@@ -813,6 +813,7 @@ const saveExams=()=>{try{db.doc('reports/_exams').set({list:EXAMS})}catch(e){};r
 try{db.doc('reports/_exams').get().then(s2=>{EXAMS=(s2.exists&&(s2.data().list||[]))||[];renderExams()}).catch(()=>renderExams())}catch(e){}
 const exb=$('exadd');if(exb)exb.onclick=()=>{let n=$('exn').value.trim();const l=$('exl').value.trim(),g=$('exg').value.trim();
 if(!l)return say('اكتب لينك الامتحان');
+if(!g)return say('اكتب المجموعة');
 const _d0=$('exd').value;if(!n)n='امتحان إلكتروني'+(_d0?(' — '+dn(_d0)):'');
 if(!/^https?:\/\//.test(l))return say('اللينك لازم يبدأ بـ https');
 const d1=$('exd').value,d2=$('exd2').value;EXAMS.push({n:n,l:l,g:g,d1:d1,d2:d2,d:d1,off:false,at:Date.now()});$('exn').value='';$('exl').value='';$('exg').value='';$('exd').value='';$('exd2').value='';saveExams();say(d1?('اتضاف، هيفتح '+dn(d1)+(d2?(' ويقفل '+dn(d2)):'')):'اتضاف الامتحان')};
