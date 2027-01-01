@@ -301,7 +301,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=2*24*60*60*1000;
-const APP_V='2027-01-01al';
+const APP_V='2027-01-01am';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -1214,6 +1214,8 @@ catch(e){say('المشاركة ما تمتش — جرّب «حفظ الشهاد�
 return c}
 /* ---- group grades visibility ---- */
 let gradesMode='own',gradesData=null,gradesAt=0,gT=null,whoMode='own',champPrizes={},openMsgs=new Set(),gradesByGroup={},gvisGrpOpen=false;
+try{const _lg=localStorage.getItem('t3gbg');if(_lg){const _o=JSON.parse(_lg);if(_o&&typeof _o==='object')gradesByGroup=_o}}catch(e){}
+try{const _lm=localStorage.getItem('t3gm');if(_lm==='group'||_lm==='own')gradesMode=_lm}catch(e){}
 const grpKey=k=>k.group||'';
 function latestExam(k){const a=[...(k.scores||[])].sort((x,y)=>(String(y[2]||'').localeCompare(String(x[2]||''))||((Number(y[3])||0)-(Number(x[3])||0))));return a[0]||null}
 function gradesPayload(){
@@ -1226,25 +1228,34 @@ function writeGrades(){
 if(!Object.keys(kids).length)return;
 const pl=((gradesMode==='group')||Object.values(gradesByGroup||{}).some(v=>v==='group'))?gradesPayload():null;
 gradesData=pl;gradesAt=Date.now();
-const p={gradesMode:gradesMode,gradesAt:gradesAt,gradesM:today().slice(0,7),grades:pl};
+if(pl)pl.gbg=Object.assign({},gradesByGroup||{});
+const p={gradesMode:gradesMode,gradesAt:gradesAt,gradesM:today().slice(0,7),grades:pl,gradesByGroup:Object.assign({},gradesByGroup||{})};
+try{localStorage.setItem('t3gbg',JSON.stringify(gradesByGroup||{}));localStorage.setItem('t3gm',gradesMode)}catch(e){}
 try{db.doc('cfg/app').set(p,{merge:true}).catch(()=>{})}catch(e){}}
 function pushGrades(now){if(gT){clearTimeout(gT);gT=null}if(now){writeGrades();return}gT=setTimeout(()=>{gT=null;writeGrades()},700)}
 const pzKey=g=>{const t=String(g||'').trim();return t==='من غير مجموعة'?'':t};
 function saveChampPrize(g,v){try{const m=Object.assign({},champPrizes),t=String(v||'').trim();if(t)m[pzKey(g)]=t;else delete m[pzKey(g)];champPrizes=m;db.doc('cfg/app').set({prizes:m},{merge:true}).catch(()=>{})}catch(e){}}
 function setGradesMode(v){
 gradesMode=(v==='group')?'group':'own';
+saveGlobalMode();
 pushGrades(true);
 try{say(gradesMode==='group'?'اتنفذ على طول — أولياء الأمور هيشوفوا درجات المجموعة':'اتنفذ على طول — كل ولي أمر هيشوف درجات ابنه بس')}catch(e){}
 try{renderGVis()}catch(e){}
 try{const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}}catch(e){}}
+function gbgPick(v){try{const a=(v&&typeof v.gradesByGroup==='object'&&v.gradesByGroup)?v.gradesByGroup:null;if(a)return a;
+const b=(v&&v.grades&&typeof v.grades==='object'&&v.grades.gbg&&typeof v.grades.gbg==='object')?v.grades.gbg:null;return b||null}catch(e){return null}}
+function gbgApply(v){const m=gbgPick(v);if(m){gradesByGroup=m;try{localStorage.setItem('t3gbg',JSON.stringify(m))}catch(e){}}}
+function saveGrpModes(){try{localStorage.setItem('t3gbg',JSON.stringify(gradesByGroup||{}))}catch(e){}
+try{db.doc('cfg/app').set({gradesByGroup:gradesByGroup||{}},{merge:true}).catch(()=>{})}catch(e){}}
+function saveGlobalMode(){try{localStorage.setItem('t3gm',gradesMode)}catch(e){}
+try{db.doc('cfg/app').set({gradesMode:gradesMode},{merge:true}).catch(()=>{})}catch(e){}}
 function grpModeRaw(g){try{const v=(gradesByGroup||{})[pzKey(g)];return (v==='own'||v==='group')?v:null}catch(e){return null}}
 function grpModeOf(g){const v=grpModeRaw(g);return v||((gradesMode==='group')?'group':'own')}
 function setGrpGradesMode(g,v){
 try{
 const key=pzKey(g);const m=Object.assign({},gradesByGroup||{});
 if(v==='own'||v==='group')m[key]=v;else delete m[key];
-gradesByGroup=m;
-try{db.doc('cfg/app').set({gradesByGroup:m},{merge:true}).catch(()=>{})}catch(e){}
+gradesByGroup=m;saveGrpModes();
 pushGrades(true);
 say(v==='group'?('«'+(g||'من غير مجموعة')+'»: أولياء الأمور هيشوفوا درجات المجموعة كلها'):(v==='own'?('«'+(g||'من غير مجموعة')+'»: كل ولي أمر هيشوف درجات ابنه بس'):('«'+(g||'من غير مجموعة')+'»: رجعت لإعداد الصفحة العام')));
 try{draw()}catch(e){}
@@ -1286,7 +1297,7 @@ if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;
 const m2=(v.gradesMode==='group')?'group':'own',at2=Number(v.gradesAt)||0;
 if(at2<gradesAt)return;
 if(m2===gradesMode&&at2===gradesAt)return;
-gradesMode=m2;gradesAt=at2;gradesData=v.grades||null;gradesByGroup=(v.gradesByGroup&&typeof v.gradesByGroup==='object')?v.gradesByGroup:{};
+gradesMode=m2;gradesAt=at2;gradesData=v.grades||null;gbgApply(v);
 try{renderGVis()}catch(e){}
 const st=window.__pstate;
 if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
@@ -1636,7 +1647,8 @@ try{localStorage.setItem('rosterCache',JSON.stringify(kids))}catch(e){}
 try{db.doc('cfg/app').set({ver:APP_V},{merge:true})}catch(e){}
 try{const _cd=await db.doc('cfg/app').get();const _cv=(_cd&&_cd.exists&&_cd.data())||{};
 if(_cv.gradesMode)gradesMode=(_cv.gradesMode==='group')?'group':'own';
-if(_cv.gradesByGroup&&typeof _cv.gradesByGroup==='object')gradesByGroup=_cv.gradesByGroup;
+gbgApply(_cv);
+try{if(!gbgPick(_cv)&&Object.keys(gradesByGroup||{}).length)saveGrpModes();if(!_cv.gradesMode)saveGlobalMode()}catch(e){}
 if(_cv.gradesAt)gradesAt=Number(_cv.gradesAt)||0;
 if(_cv.grades)gradesData=_cv.grades;
 if(_cv.champ)champMode=_cv.champ;
@@ -1721,7 +1733,7 @@ setTimeout(()=>{try{window.__checkUpd()}catch(e){}},4000);
 setInterval(()=>{try{window.__checkUpd()}catch(e){}try{window.__gradesTick()}catch(e){}},30000);
 try{document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{window.__checkUpd()}catch(e){}try{window.__gradesTick()}catch(e){}}})}catch(e){}
 db.doc('cfg/app').get().then(d=>{const v=(d&&d.exists&&d.data())||{};if(v.champ)champMode=v.champ;if(v.certPhoto!==undefined)certPhotoMode=v.certPhoto;
-if(v.gradesMode)gradesMode=(v.gradesMode==='group')?'group':'own';if(v.gradesByGroup&&typeof v.gradesByGroup==='object')gradesByGroup=v.gradesByGroup;if(v.whoMode)whoMode=(v.whoMode==='all')?'all':'own';if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;if(v.gradesAt)gradesAt=Number(v.gradesAt)||0;if(v.grades)gradesData=v.grades;
+if(v.gradesMode)gradesMode=(v.gradesMode==='group')?'group':'own';gbgApply(v);if(v.whoMode)whoMode=(v.whoMode==='all')?'all':'own';if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;if(v.gradesAt)gradesAt=Number(v.gradesAt)||0;if(v.grades)gradesData=v.grades;
 try{renderGVis()}catch(e){}
 const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
 if(typeof draw==='function'&&!$('panel').hidden)draw()}).catch(()=>{});
