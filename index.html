@@ -206,7 +206,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01n';
+const APP_V='2027-01-01o';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -289,11 +289,37 @@ bb.onclick=()=>{grp=o.g;try{$('gp').value=o.g}catch(e){}sel=_td0;picked=_td0;cur
 if(cur&&!kids[cur])cur=null;
 $('tools').hidden=!!cur;$('q').hidden=!!cur;$('gp').hidden=grp!==null;
 const order=(a,b)=>(a.at||0)-(b.at||0)||a.name.localeCompare(b.name,'ar');
+const renameRow=(k,row,parent)=>{
+if(row.dataset.editing==='1')return;
+try{parent.querySelectorAll('.renEdit').forEach(x=>{if(x.__close)x.__close()})}catch(e){}
+row.dataset.editing='1';row.hidden=true;
+const ed=el('div','',parent,'renEdit c');ed.style.cssText='padding:12px;margin:4px 0';
+try{row.after(ed)}catch(e){parent.append(ed)}
+const hd=el('div','✏️ تعديل اسم الطالب',ed);hd.style.cssText='font-weight:bold;margin-bottom:6px';
+const inp=el('input','',ed);inp.value=k.name;inp.setAttribute('aria-label','اسم الطالب الجديد');inp.style.cssText='margin:0 0 6px';
+const rw=el('div','',ed,'r');
+const ok=el('button','حفظ الاسم',rw);ok.style.cssText='flex:1;background:#2e9e62;border-color:#2e9e62';
+const no=el('button','إلغاء',rw,'soft');no.style.cssText='flex:1';
+const close=()=>{try{ed.remove()}catch(e){};row.hidden=false;row.dataset.editing='0';ed.__close=null};
+ed.__close=close;
+no.onclick=close;
+ok.onclick=()=>{
+const v=inp.value.trim();
+if(!v||v===k.name){say('الاسم زي ما هو — مفيش حاجة اتغيرت');close();return}
+const old=k.name;k.name=v;save(k);draw();
+setUndo('↩️ رجّع الاسم: '+old,()=>{k.name=old;save(k);draw();say('رجّعت الاسم القديم')});
+say('اتغير اسم الطالب لـ '+v)};
+inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok.click()}else if(e.key==='Escape'){close()}};
+try{inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}catch(e){}
+try{ed.scrollIntoView({block:'nearest'})}catch(e){}
+};
 const item=(k,i,showGroup)=>{
 const row=el('div','',L,'srow');
 const _m0=sel.slice(0,7),_s0=score(k,_m0),_p0=score(k,prevM(_m0)),_d0=(_s0!==null&&_p0!==null)?(_s0-_p0):null;nm=el('button',(i+1)+'. '+k.name+(showGroup?' — '+gn(k):'')+(_s0===null?'':' — '+_s0+'%')+(_d0===null||_d0===0?'':(_d0>0?' ↑+'+_d0:' ↓'+_d0)),row,'group');
 nm.style.cssText='flex:1;margin:0';
 nm.onclick=()=>{cur=k.code;grp=gn(k);$('gp').value=grp;$('q').value='';window.__navTop=true;draw();};
+const pb=el('button','✏️',row,'soft');pb.style.cssText='width:2.2em;padding:6px 0;margin:0;font-size:14px;flex:none';
+pb.setAttribute('aria-label','تعديل اسم '+k.name);pb.onclick=e=>{e.stopPropagation();renameRow(k,row,L)};
 const chips=el('div','',row,'chips');
 const mFee=sel.slice(0,7),isPaid=!!((k.fees||{})[mFee]);
 const fb=el('button',isPaid?'💰 دفع':'💰 لسه',row,'soft');
