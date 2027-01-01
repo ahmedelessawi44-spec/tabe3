@@ -301,7 +301,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=2*24*60*60*1000;
-const APP_V='2027-01-01ai';
+const APP_V='2027-01-01ak';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -1374,7 +1374,8 @@ const hasCert=!!lvlLast||nowTop2;
 if(!hasCert){const enc=el('div','شد على ابنك علشان ياخد الشهادة الشهر الجاي',certCard,'sec');enc.style.cssText='font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:8px;margin-top:6px';
 el('div','الشهادة بتنزل لأول مركزين في المجموعة كل شهر',certCard,'sec')}
 if(hasCert){
-el('div','شهادة جاهزة فيها اسم ابنك ونسبته وترتيبه — يقدر يحفظها ويبعتها',certCard,'sec');
+const _ready=el('div','شهادة جاهزة فيها اسم ابنك ونسبته وترتيبه — يقدر يحفظها ويبعتها',certCard,'sec');
+if(!nowTop2){_ready.hidden=true;_ready.style.display='none'}
 const certOut=el('div','',certCard);
 try{
 const cv=certDraw(k,lvlLast);
@@ -1383,12 +1384,13 @@ const certWrap=el('div','',certOut);const certTg=el('button','اخفي الشه�
 certTg.onclick=()=>{certWrap.hidden=!certWrap.hidden;certTg.textContent=certWrap.hidden?'اضغط هنا لعرض الشهادة':'اخفي الشهادة'};
 const im=el('img','',certWrap);im.src=url;im.dataset.certimg=k.code;im.__k=k;im.__rec=lvlLast;im.style.cssText='width:100%;border-radius:12px;margin-top:10px';
 const sh=el('button','شاركها على واتساب',certWrap);sh.style.cssText='margin-top:10px;background:#146c43';
-if(!nowTop2){sh.disabled=true;sh.setAttribute('aria-disabled','true');sh.style.cssText='margin-top:10px;background:#9aa6b5;color:#f2f4f7;cursor:not-allowed;opacity:.9';const _shn=el('div','المشاركة بتفتح تاني لما يرجع من الأول أو التاني في المجموعة',certWrap,'sec');_shn.style.cssText='font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:8px;margin-top:8px'}
+if(!nowTop2){sh.disabled=true;sh.setAttribute('aria-disabled','true');sh.hidden=true;sh.style.display='none';const _shn=el('div','الحفظ والمشاركة بيتفتحوا لما توصل لأول مركزين في المجموعة',certWrap,'sec');_shn.style.cssText='font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:8px;margin-top:8px'}
 sh.onclick=async()=>{try{const cvc=certDraw(k,lvlLast);const blob=await new Promise(r=>cvc.toBlob(r,'image/png'));const fl=new File([blob],'شهادة-'+k.name+'.png',{type:'image/png'});
 if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl],title:'شهادة تميز'})}
 else{say('المشاركة المباشرة مش متاحة على المتصفح ده — احفظ الصورة وابعتها')}}catch(e){}};
 const dl=el('a','حفظ الشهادة',certWrap);dl.href=url;dl.download='شهادة-'+k.name+'.png';dl.style.cssText='display:block;text-align:center;padding:11px;border-radius:10px;background:#1c8b80;color:#fff;margin-top:10px;text-decoration:none;font-weight:bold';
-el('div','أو اضغط مطولاً على الصورة لحفظها',certWrap,'sec');
+const _dln=el('div','أو اضغط مطولاً على الصورة لحفظها',certWrap,'sec');
+if(!nowTop2){dl.hidden=true;dl.style.display='none';_dln.hidden=true;_dln.style.display='none'}
 }catch(e){el('div','الشهادة ما اتعملتش',certCard,'sec')}
 }
 try{const EXC=card('📝 الامتحانات','sec-gold');
