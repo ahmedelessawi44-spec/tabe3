@@ -204,6 +204,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
+const APP_V='2027-01-01a';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -343,9 +344,14 @@ const rkAll=Object.values(kids).filter(x=>(x.group||'')===grp).map(x=>[x.name,sc
 const champOne=rkAll.find(r=>r[1]!==null);
 const chC=el('details','',f,'c');chC.open=false;el('summary','🏆 بطل المجموعة وترتيب الطلاب',chC);
 el('div',champOne?('البطل: '+champOne[0]+' — '+champOne[1]+'%'):'لسه مفيش درجات مسجلة الشهر ده',chC,'sec');
+if(champOne){const _ck=Object.values(kids).find(x=>(x.group||'')===grp&&x.name===champOne[0]);
+if(_ck){const _wrap=el('div','',chC);_wrap.style.cssText='margin:6px 0 8px';
+const _lb=el('div','🏆 جائزة البطل — هتظهر في شهادته',_wrap);_lb.style.cssText='font-size:12px;opacity:.75;margin-bottom:3px';
+const pz=el('input','',_wrap);pz.placeholder='اكتب الجائزة اللي انت عايزها';pz.value=_ck.prize||'';
+pz.style.cssText='width:100%;margin:0';
+pz.onchange=()=>{_ck.prize=pz.value.trim();save(_ck);say('اتحفظت جائزة البطل');draw()}}}
 rkAll.forEach((r,i)=>{const row=el('div',(i+1)+'. '+r[0]+' — '+(r[1]===null?'لسه مفيش':r[1]+'%'),chC,'sec');if(r[1]!==null&&champOne&&r[0]===champOne[0]){row.style.fontWeight='bold';row.style.background='rgba(20,108,67,.15)';row.style.borderRadius='8px';row.style.padding='4px 8px'}});
-if(champOne){const champK=Object.values(kids).find(x=>(x.group||'')===grp&&x.name===champOne[0]);
-if(champK){const pz=el('input','',chC);pz.placeholder='🏆 جائزة البطل — اكتب اللي انت عايزه';pz.value=champK.prize||'';pz.onchange=()=>{champK.prize=pz.value.trim();save(champK);say('اتحفظت جائزة البطل')}}}
+
 const csel=el('select','',chC);csel.add(new Option('كل ولي أمر يشوف بطل مجموعته بس','own'));csel.add(new Option('يشوف أبطال كل المجموعات','all'));csel.value=champMode;
 const psel=el('select','',chC);psel.add(new Option('صورتي تظهر على الشهادة','1'));psel.add(new Option('صورتي مخفية من الشهادة','0'));psel.value=String(certPhotoMode?1:0);
 psel.onchange=()=>{certPhotoMode=+psel.value;try{db.doc('cfg/app').set({certPhoto:certPhotoMode},{merge:true})}catch(e){};let i3=0;Object.values(kids).forEach(x=>{x.certPhoto=certPhotoMode;setTimeout(()=>{try{save(x)}catch(e){}},i3*120);i3++});say(certPhotoMode?'صورتك هتظهر على الشهادة':'صورتك اتخفت من الشهادة');draw()};
@@ -382,6 +388,10 @@ if(v===''){delete x[pk]}else{let n=+v;if(isNaN(n)){delete x[pk]}else{x[pk]=Math.
 if(!Object.keys(x).length)delete kk.pctDay[day];if(!Object.keys(kk.pctDay).length)delete kk.pctDay;save(kk)}});
 });
 };
+const finB=el('button','✅ الباقي تمام — احفظ الكل',bk);
+finB.style.cssText='width:100%;margin-top:10px;background:#146c43;color:#fff;border:0;font:inherit;font-weight:bold;padding:11px;border-radius:10px';
+finB.onclick=()=>{const day=sel;let n=0;gl.forEach(kk=>{kk.days=kk.days||{};if(!kk.days[day]){kk.days[day]='P';n++}save(kk)});
+say(n?('تمم — '+n+' طالب اتسجلوا حاضرين ودرجاتهم كاملة'):'كل الطلاب متسجلين خلاص');draw()};
 renderBulk();
 const WLC=el('details','',f,'c');WLC.open=true;el('summary','⚠️ محتاج وقفة',WLC);
 const _wm=today().slice(0,7);const _wr=[];
@@ -858,6 +868,7 @@ try{await db.doc('roster/_check').set({t:1});
 const q=await db.collection('roster').get();
 q.docs.forEach(d=>{if(d.id!=='_check')kids[d.id]=JSON.parse(d.data().j)});
 try{localStorage.setItem('rosterCache',JSON.stringify(kids))}catch(e){}
+try{db.doc('cfg/app').set({ver:APP_V},{merge:true})}catch(e){}
 $('home').hidden=true;$('panel').hidden=false;say('');draw();
 setTimeout(()=>{try{const m=today().slice(0,7);const need=Object.values(kids).filter(x=>x.rankM!==m||x.champM!==m);
 if(need.length){need.forEach((x,i)=>setTimeout(()=>{try{save(x)}catch(e){}},i*120))}}catch(e){}},1200);
@@ -876,6 +887,18 @@ r.replaceChildren();say('');$('pm').hidden=true;try{const _b=$('pmBtn');if(_b){_
 (()=>{if(!window.firebase)return say('محتاج نت مرة واحدة علشان يفتح. اتأكد من النت وحدّث الصفحة');
 firebase.initializeApp({apiKey:"AIzaSyBmWc5UhIbtAhF0H3pUqvw-sSuKSpHsiPM",authDomain:"mr-ahmed-elessawi.firebaseapp.com",projectId:"mr-ahmed-elessawi",appId:"1:658869924572:web:a1f14e38400cf48b7d3a19"});
 db=firebase.firestore();
+try{db.doc('cfg/app').onSnapshot(sn=>{try{const _v=(sn.data()||{}).ver;
+if(!_v||_v===APP_V){try{sessionStorage.removeItem('t3reloaded')}catch(e){}return}
+if(document.getElementById('updBar'))return;
+const b=document.createElement('div');b.id='updBar';
+b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#a4441c;color:#fff;padding:12px;text-align:center;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.35)';
+const t=document.createElement('div');t.textContent='فيه تحديث جديد للتطبيق';
+const bt=document.createElement('button');bt.textContent='حدّث الشاشة الآن';
+bt.style.cssText='margin-top:8px;padding:8px 18px;border-radius:8px;border:0;background:#fff;color:#a4441c;font:inherit;font-weight:bold';
+bt.onclick=()=>location.reload();
+b.appendChild(t);b.appendChild(bt);document.body.appendChild(b);
+try{if(!sessionStorage.getItem('t3reloaded')){sessionStorage.setItem('t3reloaded','1');setTimeout(()=>{try{location.reload()}catch(e){}},6000)}}catch(e){}
+}catch(e){}})}catch(e){}
 db.doc('cfg/app').get().then(d=>{if(d.exists&&d.data()&&d.data().champ)champMode=d.data().champ;if(d.exists&&d.data()&&d.data().certPhoto!==undefined)certPhotoMode=d.data().certPhoto;if(typeof draw==='function'&&!$('panel').hidden)draw()}).catch(()=>{});
 window.__appReady=1;setTimeout(function(){var p=window.__pending;if(p==='see'){window.__pending='';var b=$('see');if(b)b.click()}else if(p==='teach'){window.__pending='';var t2=$('teach');if(t2)t2.click()}},50);
 $('home').hidden=false;say('');
