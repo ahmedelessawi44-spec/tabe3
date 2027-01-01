@@ -165,6 +165,7 @@ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.s
 await db.doc('reports/'+id).set({iv:b64(iv),data:b64(data)});say('اتحفظ')
 }).catch(()=>say('الحفظ فشل، جرّب تاني'))}
 let grp=null,cur=null,picked=null,schOpen=false,moving=null;
+let pDraft='',pDraftGrp=null;
 let rec=null,prec=null;
 async function parentRec(rid,name){const b=$('pr');if(prec){if(prec.mr)prec.mr.stop();return}const cur=prec={};
 try{const stream=await navigator.mediaDevices.getUserMedia({audio:true}),mr=new MediaRecorder(stream,{audioBitsPerSecond:24000}),parts=[];
@@ -205,7 +206,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01m';
+const APP_V='2027-01-01n';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -552,14 +553,23 @@ const arKey2=s=>arKey(s).replace(/ /g,'');
 const arTok=s=>arK(s).split(' ').filter(Boolean).map(w=>w.replace(/^ال/,'')).filter(Boolean);
 const pBox=el('div','',gr,'sec');
 el('b','📋 الصق الدرجات كلها مرة واحدة',pBox).style.cssText='display:block';
-el('div','كل طالب في سطر — الاسم كامل أو جزء منه',pBox).style.cssText='font-size:12px;opacity:.75';
+el('div','الأسماء جاهزة تحت — حط الدرجة بعد كل اسم، والسطر اللي مظبطتوش سيبه زي ما هو',pBox).style.cssText='font-size:12px;opacity:.75';
+const pNames=()=>mine.map(k=>k.name+':').join('\n');
+if(pDraftGrp!==grp){pDraft='';pDraftGrp=grp}
+if(!pDraft)pDraft=pNames();
 const pTa=el('textarea','',pBox);pTa.rows=5;
 pTa.style.cssText='max-height:320px';
-const pGrow=()=>{pTa.style.height='auto';pTa.style.height=Math.min(pTa.scrollHeight+4,320)+'px';pTa.style.overflowY='auto'};
-pTa.oninput=pGrow;
+const pGrow=()=>{if(!pTa.scrollHeight)return;pTa.style.height='auto';pTa.style.height=Math.min(pTa.scrollHeight+4,320)+'px';pTa.style.overflowY='auto'};
+pTa.oninput=()=>{pDraft=pTa.value;pDraftGrp=grp;pGrow()};
 pTa.placeholder='محمد أحمد 15\nأحمد علي - 12\nسارة: 18\n15 اسم الطالب\nأو أرقام بس بالترتيب';
 pTa.setAttribute('aria-label','لصق درجات الامتحان');
-const pBtn=el('button','وزّع الدرجات على الطلاب',pBox,'soft');
+pTa.value=pDraft;
+const pRow=el('div','',pBox);pRow.style.cssText='display:flex;gap:6px;margin:6px 0';
+const pBtn=el('button','وزّع الدرجات على الطلاب',pRow,'soft');pBtn.style.cssText='flex:1;margin:0';
+const pReset=el('button','🔄 الأسماء من جديد',pRow,'soft');
+pReset.style.cssText='flex:0 0 auto;width:auto;margin:0;font-size:13px;padding:9px 10px;background:#5b6b85;color:#fff;border:0';
+pReset.onclick=()=>{pDraft=pNames();pDraftGrp=grp;pTa.value=pDraft;pRep.hidden=true;setTimeout(pGrow,0);say('رجّعت أسماء الطلاب — اكتب الدرجة قدام كل اسم')};
+gr.ontoggle=()=>{if(gr.open)setTimeout(pGrow,0)};
 const pRep=el('div','',gr);pRep.hidden=true;
 pRep.style.cssText='white-space:pre-wrap;font-size:13px;line-height:1.7;border:1px dashed var(--line);border-radius:8px;padding:8px;margin:6px 0';
 pBtn.onclick=()=>{
@@ -570,6 +580,7 @@ const parseL=s2=>{
 s2=s2.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776))
 .replace(/^[\s\-–—:،,.]+/,'').replace(/[\s\-–—:،,.;]+$/,'').trim();
 if(/^\d+(?:[.,]\d+)?$/.test(s2))return{type:'bare',mark:nm2(s2)};
+if(!/\d/.test(s2))return{type:'empty',name:s2};
 let m=s2.match(/^(.+?)\s*[-–—:،,.|\t]+\s*(\d+(?:[.,]\d+)?)(?:\s*(?:\/|من)\s*\d+)?$/);
 if(m)return{type:'named',name:m[1].trim(),mark:nm2(m[2])};
 m=s2.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)(?:\s*(?:\/|من)\s*\d+)?$/);
@@ -593,7 +604,7 @@ f.forEach(w=>{if(!ok2)return;const j=st.findIndex((q,z)=>!used.has(z)&&(q.starts
 if(ok2)C.push(i)});
 return A.length?A:B.length?B:C};
 const ln=raw.map((t,i)=>Object.assign({n:i+1,raw:t},parseL(t)));
-const named=ln.filter(x=>x.type==='named'),bare=ln.filter(x=>x.type==='bare'),bad=ln.filter(x=>x.type==='bad');
+const named=ln.filter(x=>x.type==='named'),bare=ln.filter(x=>x.type==='bare'),bad=ln.filter(x=>x.type==='bad'),empty=ln.filter(x=>x.type==='empty');
 const hit=new Map(),nf=[],amb=[];
 named.forEach(p2=>{
 const cand=candOf(p2.name);
@@ -614,6 +625,7 @@ const a2=ex.value.trim(),mxv=mx.value.trim();
 if(a2&&mxv&&put.length){try{ex.dispatchEvent(new Event('change'))}catch(e){}}
 const L=[];
 L.push('اتحدد '+put.length+' من '+ln.length+' سطر.');
+if(empty.length)L.push('• '+empty.length+' سطر لسه من غير درجة — سيبتهم زي ما هم');
 if(bare.length&&!named.length)L.push('كل السطور أرقام من غير أسماء — حطيتهم بالترتيب اللي في القايمة.');
 if(put.length)L.push('✔️ '+put.map(o=>marks[o.i][0].name+' = '+o.p.mark).join(' · '));
 const part=put.filter(o=>o.p.partial);
