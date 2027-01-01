@@ -230,9 +230,17 @@ const copy=JSON.parse(JSON.stringify(k));say('بيحفظ…');
 queue=queue.then(async()=>{
 await db.doc('roster/'+copy.code).set({j:JSON.stringify(copy)});
 const{id,key}=await keys(copy.code),iv=crypto.getRandomValues(new Uint8Array(12));
-const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({...copy,phone:undefined})));
+const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({...copy})));
 await db.doc('reports/'+id).set({iv:b64(iv),data:b64(data)});say('اتحفظ')
 }).catch(()=>say('الحفظ فشل، جرّب تاني'));try{if(gradesMode==='group')pushGrades()}catch(e){}}
+function applyPhoneMsg(d){try{
+const m=(d&&d.data)?d.data():null;if(!m)return;
+const num=String(m.phone||'').replace(/\D/g,'');
+if(!/^01\d{9}$/.test(num)){try{d.ref.delete()}catch(e){};return}
+const kid=Object.values(kids||{}).find(x=>x&&x.code===m.code)||Object.values(kids||{}).find(x=>x&&m.name&&x.name===m.name);
+if(kid&&String(kid.phone||'')!==num){kid.phone=num;save(kid);say('اتسجل رقم ولي الأمر: '+kid.name+' — '+num)}
+try{d.ref.delete()}catch(e){}
+}catch(e){}}
 let grp=null,cur=null,picked=null,schOpen=false,moving=null;
 let pDraft='',pDraftGrp=null;
 let rec=null,prec=null;
@@ -275,7 +283,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01x';
+const APP_V='2027-01-01y';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -448,6 +456,7 @@ const item=(k,i,showGroup)=>{
 const row=el('div','',L,'srow');
 const _m0=sel.slice(0,7),_s0=score(k,_m0),_p0=score(k,prevM(_m0)),_d0=(_s0!==null&&_p0!==null)?(_s0-_p0):null;nm=el('button',(i+1)+'. '+k.name+(showGroup?' — '+gn(k):'')+(_s0===null?'':' — '+_s0+'%')+(_d0===null||_d0===0?'':(_d0>0?' ↑+'+_d0:' ↓'+_d0)),row,'group');
 nm.style.cssText='flex:1;margin:0';
+try{const _pl=document.createElement('span');const _pv=String(k.phone||'').replace(/\D/g,'');_pl.textContent=_pv?('📱 '+_pv):'📱 مفيش رقم';_pl.style.cssText='display:block;font-size:12px;margin-top:2px;text-align:right;direction:ltr;'+(_pv?'font-weight:bold;color:#1c8b80':'font-weight:normal;color:#8b97a6');nm.appendChild(_pl)}catch(e){}
 nm.onclick=()=>{cur=k.code;grp=gn(k);$('gp').value=grp;$('q').value='';window.__navTop=true;draw();};
 const pb=el('button','✏️',row,'soft');pb.style.cssText='width:2.2em;padding:6px 0;margin:0;font-size:14px;flex:none';
 pb.setAttribute('aria-label','تعديل اسم '+k.name);pb.onclick=e=>{e.stopPropagation();renameRow(k,row,L)};
@@ -1311,6 +1320,32 @@ _hwLine.textContent=_hwv.length?('الواجب: عمله '+_c1+' · أحيانً
 try{const _mm=today().slice(0,7);const _ds=Object.keys(k.days||{}).filter(d=>d.slice(0,7)===_mm);
 const _p=_ds.filter(d=>k.days[d]==='P').length,_l=_ds.filter(d=>k.days[d]==='L').length,_aa=_ds.filter(d=>k.days[d]==='A').length;
 _statLine.textContent=_ds.length?('حضر '+_p+' · تأخر '+_l+' · غاب '+_aa+' من '+_ds.length+' حصة'):'لسه مفيش تحضير الشهر ده';}catch(e){}
+try{const _phC=el('div','',head);_phC.style.cssText='margin-top:12px;padding:10px 10px 8px;border-radius:12px;border:1px solid #c9d2dd;background:#f6f8fa';
+const _phHd=el('div','',_phC);_phHd.style.cssText='display:flex;align-items:center;gap:8px;margin-bottom:6px';
+const _phL=el('div','📱 رقم ولي الأمر',_phHd);_phL.style.cssText='font-size:13px;font-weight:bold;opacity:.85;flex:1';
+const _phP=el('div','مفيش رقم',_phHd);_phP.style.cssText='font-size:11px;font-weight:bold;border-radius:999px;padding:2px 9px;background:#e6eaef;color:#5b6b85;white-space:nowrap';
+const _phRow=el('div','',_phC);_phRow.style.cssText='display:flex;gap:6px;align-items:center';
+const _phI=el('input','',_phRow);_phI.type='tel';_phI.dir='ltr';_phI.placeholder='01xxxxxxxxx';
+_phI.value=(()=>{const v=String(k.phone||'').replace(/\D/g,'');if(v)return v;try{return String(localStorage.getItem('t3ph_'+(k.code||''))||'').replace(/\D/g,'')}catch(e){return ''}})();
+_phI.setAttribute('aria-label','رقم ولي الأمر');_phI.style.cssText='flex:1;margin:0;text-align:center;letter-spacing:1px;font-weight:bold';
+const _phB=el('button','حفظ الرقم',_phRow);_phB.style.cssText='width:auto;padding:10px 14px;margin:0;flex:none;background:#1c8b80;border-color:#1c8b80';
+const _phM=el('div','',_phC);_phM.style.cssText='font-size:12px;margin-top:6px;min-height:16px';
+const _phMsg=(t,good)=>{_phM.textContent=t;_phM.style.color=good?'#1c8b80':'#a4441c';_phM.style.opacity=good?'1':'.95'};
+const _phPaint=on=>{_phC.style.borderColor=on?'rgba(28,139,128,.5)':'#c9d2dd';_phC.style.background=on?'rgba(28,139,128,.08)':'#f6f8fa';
+_phP.textContent=on?'✓ مسجل':'مفيش رقم';_phP.style.background=on?'#1c8b80':'#e6eaef';_phP.style.color=on?'#fff':'#5b6b85'};
+_phPaint(!!_phI.value);
+if(_phI.value)_phMsg('✓ الرقم مسجل — تقدر تعدّله في أي وقت',true);else{_phM.textContent='اكتب رقم ولي الأمر علشان المدرس يقدر يتواصل معاك';_phM.style.opacity='.65'}
+_phB.onclick=async()=>{
+const raw=arD(_phI.value).trim(),v=raw.replace(/[\s\-()]/g,'');
+if(!/^01\d{9}$/.test(v)){_phMsg('اكتب رقم موبايل مصري صح — 11 رقم ويبدأ بـ 01');try{_phI.focus()}catch(e){};return}
+_phI.value=v;k.phone=v;
+_phPaint(true);
+if(document.body.classList.contains('tmode')){save(k);_phMsg('✓ اتحفظ رقم ولي الأمر',true);return}
+try{localStorage.setItem('t3ph_'+(k.code||''),v)}catch(e){}
+try{await db.collection('inbox').add({rid:'',code:String(k.code||''),name:String(k.name||'').slice(0,100),text:'',phone:v,at:Date.now()});_phMsg('✓ اتسجل — هيظهر للمدرس أول ما يفتح التطبيق',true)}
+catch(e){_phMsg('مش قادر أحفظ الرقم دلوقتي — جرّب تاني')}
+};
+}catch(e){}
 const _evBox=card('🎯 التقييم من 100','sec-gold');
 const _evNum=el('div','',_evBox);_evNum.style.cssText='font-size:36px;font-weight:bold;text-align:center;margin:2px 0 6px;color:#0b2545';
 const _evBar=el('div','',_evBox);_evBar.style.cssText='height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-bottom:10px';
@@ -1446,7 +1481,8 @@ $('home').hidden=true;$('panel').hidden=false;say('');draw();try{if(gradesMode==
 setTimeout(()=>{try{const m=today().slice(0,7);const need=Object.values(kids).filter(x=>x.rankM!==m||x.champM!==m);
 if(need.length){need.forEach((x,i)=>setTimeout(()=>{try{save(x)}catch(e){}},i*120))}}catch(e){}},1200);
 db.collection('inbox').onSnapshot(q=>{const box=$('inbox');box.replaceChildren();try{const mc=$('msgCount');if(mc)mc.textContent=q.docs.length}catch(e){}if(!q.docs.length)box.textContent='مفيش رسايل';
-[...q.docs].sort((a,b)=>b.data().at-a.data().at).forEach(d=>{const m=d.data(),c=el('div','',box,'c');el('b',m.name,c);if(m.text)el('div',m.text,c).style.whiteSpace='pre-wrap';if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/')){const au=el('audio','',c);au.controls=true;au.src=m.audio;au.style.width='100%'}if(Array.isArray(m.thread)&&m.thread.length){const th=el('div','',c);th.style.cssText='margin:6px 0;padding:6px 10px;border-right:3px solid #1c8b80;background:rgba(28,139,128,.07);border-radius:8px';m.thread.forEach(x=>{const ln=el('div','',th);ln.style.cssText='font-size:13px;margin:5px 0';const hd=el('div','ردّك — '+new Date(x.at).toLocaleString('ar-EG'),ln);hd.style.cssText='font-size:11px;opacity:.6';const bd=el('div',x.t,ln);bd.style.whiteSpace='pre-wrap'})}el('small',new Date(m.at).toLocaleString('ar-EG'),c);const rt=el('textarea','',c);rt.rows=2;rt.placeholder='اكتب ردك';const rb=el('button','رد على ولي الأمر',c);rb.onclick=async()=>{const v=rt.value.trim();if(!v)return say('اكتب الرد');rb.disabled=true;say('بيبعت…');for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){k.pm=v;save(k);try{const th=(Array.isArray(m.thread)?m.thread:[]).concat([{by:'t',t:v,at:Date.now()}]);await d.ref.set({thread:th},{merge:true})}catch(e){}rt.value='';rb.disabled=false;draw();return}}rb.disabled=false;say('الطالب ده مش موجود')};const vb=el('button','🎤 رد بصوتك',c);vb.onclick=async()=>{for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){const going=rec&&rec.code===k.code;await toggleRec(k);vb.textContent=!going&&rec?'⏹ وقف وابعت':'🎤 رد بصوتك';return}}say('الطالب ده مش موجود')};const x=el('button','امسح',c);x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد المسح؟';return}db.doc('inbox/'+d.id).delete().then(()=>setUndo('↩️ رجّع الرسالة',()=>{db.collection('inbox').add({name:m.name,text:m.text,audio:m.audio,at:m.at,rid:m.rid}).catch(()=>{})})).catch(()=>say('المسح فشل'))}})},()=>{$('inbox').textContent='الرسايل ما اتحملتش'})
+try{[...q.docs].filter(d=>{const m=d.data()||{};return m.phone&&!m.text&&!(typeof m.audio==='string'&&m.audio)}).forEach(d=>applyPhoneMsg(d))}catch(e){}
+[...q.docs].filter(d=>{const m=d.data()||{};return !(m.phone&&!m.text&&!(typeof m.audio==='string'&&m.audio))}).sort((a,b)=>b.data().at-a.data().at).forEach(d=>{const m=d.data(),c=el('div','',box,'c');el('b',m.name,c);if(m.text)el('div',m.text,c).style.whiteSpace='pre-wrap';if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/')){const au=el('audio','',c);au.controls=true;au.src=m.audio;au.style.width='100%'}if(Array.isArray(m.thread)&&m.thread.length){const th=el('div','',c);th.style.cssText='margin:6px 0;padding:6px 10px;border-right:3px solid #1c8b80;background:rgba(28,139,128,.07);border-radius:8px';m.thread.forEach(x=>{const ln=el('div','',th);ln.style.cssText='font-size:13px;margin:5px 0';const hd=el('div','ردّك — '+new Date(x.at).toLocaleString('ar-EG'),ln);hd.style.cssText='font-size:11px;opacity:.6';const bd=el('div',x.t,ln);bd.style.whiteSpace='pre-wrap'})}el('small',new Date(m.at).toLocaleString('ar-EG'),c);const rt=el('textarea','',c);rt.rows=2;rt.placeholder='اكتب ردك';const rb=el('button','رد على ولي الأمر',c);rb.onclick=async()=>{const v=rt.value.trim();if(!v)return say('اكتب الرد');rb.disabled=true;say('بيبعت…');for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){k.pm=v;save(k);try{const th=(Array.isArray(m.thread)?m.thread:[]).concat([{by:'t',t:v,at:Date.now()}]);await d.ref.set({thread:th},{merge:true})}catch(e){}rt.value='';rb.disabled=false;draw();return}}rb.disabled=false;say('الطالب ده مش موجود')};const vb=el('button','🎤 رد بصوتك',c);vb.onclick=async()=>{for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){const going=rec&&rec.code===k.code;await toggleRec(k);vb.textContent=!going&&rec?'⏹ وقف وابعت':'🎤 رد بصوتك';return}}say('الطالب ده مش موجود')};const x=el('button','امسح',c);x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد المسح؟';return}db.doc('inbox/'+d.id).delete().then(()=>setUndo('↩️ رجّع الرسالة',()=>{db.collection('inbox').add({name:m.name,text:m.text,audio:m.audio,at:m.at,rid:m.rid}).catch(()=>{})})).catch(()=>say('المسح فشل'))}})},()=>{$('inbox').textContent='الرسايل ما اتحملتش'})
 }catch(e){await firebase.auth().signOut();say('الصفحة دي للمدرس بس، أو التحميل فشل.')}};
 $('see').onclick=async()=>{
 const code=$('code').value.trim().toUpperCase();if(!code)return say('اكتب الكود');try{localStorage.setItem('t3code',code)}catch(e){}
