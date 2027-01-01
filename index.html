@@ -113,6 +113,9 @@ body.tmode #swBack{display:block}
 .certrow-quiet{opacity:.7;cursor:default}
 .certrow-quiet .certrow-nm{font-weight:bold}
 .certrow-hint{font-size:11px;font-weight:bold;color:#bf9a56;margin-top:2px}
+.msgbadge{background:#d9480f;color:#fff;border-radius:999px;padding:1px 8px;font-weight:bold;font-size:11px;line-height:1.6;white-space:nowrap}
+.msgdate{font-size:11px;opacity:.6;white-space:nowrap}
+.msg-hd{padding:2px 0}
 .chev{display:inline-block;font-size:12px;line-height:1;opacity:.72;transition:transform .18s;flex:none}
 .cardhd{display:block;cursor:pointer;user-select:none;-webkit-user-select:none;margin-bottom:2px}
 .cardhd .chev,.cardhd .chevhint{margin-inline-start:6px;vertical-align:middle}
@@ -190,6 +193,7 @@ summary .chev{margin-inline-start:6px;vertical-align:middle}
 
 </details>
 <details class="c" id="gvis"><summary>👁 مين يشوف الدرجات</summary><div id="gvisBody"></div></details>
+<details class="c" id="certvis"><summary>🎖 شهادات الامتحانات</summary><div id="certvisBody"></div></details>
 <details class="c" id="msgs"><summary>📨 رسايل أولياء الأمور (<span id="msgCount">0</span>)</summary><div id="inbox">مفيش رسايل</div></details>
 <div id="filter"></div>
 <div id="undoBar" hidden></div>
@@ -239,7 +243,7 @@ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('tabe3'
 const id=[...new Uint8Array(bits,0,16)].map(x=>x.toString(16).padStart(2,'0')).join('');
 return{id,key:await crypto.subtle.importKey('raw',bits.slice(32),'AES-GCM',false,['encrypt','decrypt'])}}
 function save(k){
-try{const mm=today().slice(0,7);k.rank=rankRows(k.group||'');k.rankM=mm;k.champs=champRows();k.champM=mm;k.champMode=champMode}catch(e){}
+try{const mm=today().slice(0,7);k.rank=rankRows(k.group||'');k.rankN=grpN(k.group||'');k.rankM=mm;k.champs=champRows();k.champM=mm;k.champMode=champMode}catch(e){}
 const copy=JSON.parse(JSON.stringify(k));say('بيحفظ…');
 queue=queue.then(async()=>{
 await db.doc('roster/'+copy.code).set({j:JSON.stringify(copy)});
@@ -296,8 +300,8 @@ const groupMsg=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.msg)||{}).ms
 const WD=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
-const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01ac';
+const MSG_TTL=2*24*60*60*1000;
+const APP_V='2027-01-01ae';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -348,6 +352,7 @@ if(!rs.length)return;
 out.push({k,reasons:rs,sev:ab*3+Math.max(0,drop)/10+nos*1.2+nhw+late*.8});
 });
 return out.sort((a,b)=>b.sev-a.sev).slice(0,8)}
+function grpN(g){try{return Object.values(kids).filter(x=>(x.group||'')===(g||'')).length}catch(e){return 0}}
 function rankRows(g){const m=today().slice(0,7);const list=Object.values(kids).filter(x=>(x.group||'')===(g||''));return list.map(x=>[x.name,scOf(x,m)]).filter(r=>r[1]!==null).sort((a,b)=>b[1]-a[1]).slice(0,60)}
 function autoRes(k,name,g,old){const l=k.results||[];k.results=[{name,mine:g,table:null},...l.filter(x=>x.name!==name)].slice(0,10)}
 const SECC={'📊':'sc-teal','💵':'sc-gold','📅':'sc-navy','🗓':'sc-navy','⚙️':'sc-grey','💾':'sc-grey','📩':'sc-purple','📤':'sc-purple','💬':'sc-purple','📜':'sc-purple','🎯':'sc-red','⭐':'sc-gold','👁':'sc-teal','📝':'sc-navy','📚':'sc-navy','🧾':'sc-gold','🔑':'sc-grey','👥':'sc-navy','✍️':'sc-teal','🖼':'sc-purple','🎤':'sc-purple'};
@@ -451,7 +456,7 @@ apply(v===null?true:v==='1');
 }catch(e){}}
 function decorPanel(){
 try{
-['tools','gvis','msgs','filter','list'].forEach(id=>{
+['tools','gvis','certvis','msgs','filter','list'].forEach(id=>{
 const root=document.getElementById(id);if(!root)return;
 if(root.tagName==='DETAILS')wireDetailsCard(root,'t3cc_'+id);
 [...root.querySelectorAll('.c')].forEach(c=>{
@@ -463,7 +468,7 @@ if(c.tagName==='DETAILS')wireDetailsCard(c,key);else wireCard(c,key);
 function draw(){
 const f=$('filter'),L=$('list'),all=Object.values(kids),gn=k=>k.group||'من غير مجموعة';
 const _sy=window.scrollY||0;
-try{renderGVis()}catch(e){}
+try{renderGVis()}catch(e){}try{renderCertVis()}catch(e){}
 requestAnimationFrame(()=>{try{if(window.__navTop){window.__navTop=false;window.scrollTo(0,0)}else{window.scrollTo(0,_sy)}}catch(e){}try{decorPanel()}catch(e){}});
 if(!picked)sel=today();else sel=picked;
 if(document.activeElement!==$('am')&&!$('am').dataset.typed)$('am').value=allMsg();
@@ -577,7 +582,7 @@ const mNow3=today().slice(0,7);
 const rkAll=Object.values(kids).filter(x=>(x.group||'')===grp).map(x=>[x.name,scOf(x,mNow3)]).sort((a,b)=>(b[1]===null?-1:b[1])-(a[1]===null?-1:a[1]));
 const champOne=rkAll.find(r=>r[1]!==null);
 const chC=el('details','',f,'c');chC.open=false;el('summary','🏆 بطل المجموعة وترتيب الطلاب',chC);
-el('div',champOne?('البطل: '+champOne[0]+' — '+champOne[1]+'%'):'لسه مفيش درجات مسجلة الشهر ده',chC,'sec');
+el('div',champOne?('البطل: '+champOne[0]+' — '+champOne[1]+'% — الأول من '+Object.values(kids).filter(x=>(x.group||'')===grp).length+' طالب'):'لسه مفيش درجات مسجلة الشهر ده',chC,'sec');
 if(champOne){const _ck=Object.values(kids).find(x=>(x.group||'')===grp&&x.name===champOne[0]);
 if(_ck){const _wrap=el('div','',chC);_wrap.style.cssText='margin:6px 0 8px';
 const _lb=el('div','🏆 جائزة البطل — هتظهر في شهادته',_wrap);_lb.style.cssText='font-size:12px;opacity:.75;margin-bottom:3px';
@@ -1010,7 +1015,7 @@ const pv=score(k,today().slice(0,7));
 g.fillStyle='#0b2545';g.font=F(104);g.direction='ltr';g.fillText(pv===null?'—':pv+'%',cx,Y(734));g.direction='rtl';
 g.fillStyle='#5b6b85';g.font=N(26);g.fillText('نسبة الالتزام والمستوى في '+new Date(today().slice(0,7)+'-15').toLocaleDateString('ar-EG',{month:'long',year:'numeric'}),cx,Y(786));
 const rk=(k.rank||[]),ri=rk.findIndex(z=>z[0]===k.name);
-if(ri>=0){g.fillStyle='#5b6b85';g.font=N(26);g.fillText('الترتيب: '+(ri+1)+' من '+rk.length+' في المجموعة',cx,Y(834))}
+if(ri>=0){g.fillStyle='#5b6b85';g.font=N(26);g.fillText('الترتيب: '+(ri+1)+' من '+(Number(k.rankN)||rk.length)+' في المجموعة',cx,Y(834))}
 if(ri===0){g.fillStyle='#bf9a56';g.font=F(40);g.fillText('بطل المجموعة',cx,Y(886))}else if(ri===1){g.fillStyle='#bf9a56';g.font=F(36);g.fillText('التاني في المجموعة',cx,Y(886))}
 const _pz=(k.prize||'').trim();
 if(_pz){let _fs=30;g.font=F(_fs);
@@ -1059,7 +1064,7 @@ const cN=v=>ds.filter(d=>k.days[d]===v).length;
 g.textAlign='center';g.fillStyle='#5b6b85';g.font=N(28);
 g.fillText('حضر '+cN('P')+' · تأخر '+cN('L')+' · غاب '+cN('A')+' · مستأذن '+cN('E'),cx,1050);
 const rk2=(k.rank||[]),ri2=rk2.findIndex(z=>z[0]===k.name);
-if(ri2>=0){g.fillStyle='#0b2545';g.font=F(30);g.fillText('الترتيب: '+(ri2+1)+' من '+rk2.length+' في المجموعة',cx,1100)}
+if(ri2>=0){g.fillStyle='#0b2545';g.font=F(30);g.fillText('الترتيب: '+(ri2+1)+' من '+(Number(k.rankN)||rk2.length)+' في المجموعة',cx,1100)}
 g.strokeStyle='#bf9a56';g.lineWidth=3;g.beginPath();g.moveTo(300,1140);g.lineTo(780,1140);g.stroke();
 g.fillStyle='#5b6b85';g.font=N(26);g.fillText('أ. أحمد العيسوي — مدرس العلوم المتكاملة',cx,1192);
 g.fillStyle='#0b2545';g.font=F(28);g.direction='ltr';g.fillText('01094207512',cx,1236);g.direction='rtl';
@@ -1163,7 +1168,7 @@ catch(e){say('المشاركة ما تمتش — جرّب «حفظ الشهاد�
 }catch(e){}
 return c}
 /* ---- group grades visibility ---- */
-let gradesMode='own',gradesData=null,gradesAt=0,gT=null,whoMode='own',champPrizes={};
+let gradesMode='own',gradesData=null,gradesAt=0,gT=null,whoMode='own',champPrizes={},openMsgs=new Set(),certOn=true;
 const grpKey=k=>k.group||'';
 function latestExam(k){const a=[...(k.scores||[])].sort((x,y)=>(String(y[2]||'').localeCompare(String(x[2]||''))||((Number(y[3])||0)-(Number(x[3])||0))));return a[0]||null}
 function gradesPayload(){
@@ -1187,6 +1192,18 @@ pushGrades(true);
 try{say(gradesMode==='group'?'اتنفذ على طول — أولياء الأمور هيشوفوا درجات المجموعة':'اتنفذ على طول — كل ولي أمر هيشوف درجات ابنه بس')}catch(e){}
 try{renderGVis()}catch(e){}
 try{const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}}catch(e){}}
+function renderCertVis(){const b=$('certvisBody');if(!b)return;b.replaceChildren();
+const mk=(v,ic,t)=>{const x=el('button',ic+' '+t+(certOn===v?' ✓':''),b);
+x.style.cssText='width:100%;margin:6px 0;text-align:right;font-weight:bold;'+(certOn===v?'background:#1c8b80;color:#fff;border-color:#1c8b80':'background:var(--card);color:var(--ink);border:1px solid var(--line)');
+x.setAttribute('aria-pressed',certOn===v?'true':'false');x.dataset.cert=String(v);x.onclick=()=>{if(certOn!==v)setCertOn(v)};return x};
+mk(true,'👁','الشهادات ظاهرة');
+mk(false,'🙈','الشهادات متخفية');
+el('div','الحالي: '+(certOn?'الشهادات ظاهرة لأولياء الأمور':'الشهادات متخفية عن أولياء الأمور'),b,'sec');
+el('div','الشهادات المحفوظة بتفضل زي ما هي — بترجع تظهر أول ما تشغّلها',b,'sec')}
+function setCertOn(v){certOn=!!v;try{db.doc('cfg/app').set({certOn:certOn},{merge:true}).catch(()=>{})}catch(e){}
+try{renderCertVis()}catch(e){}
+const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
+try{say(certOn?'الشهادات ظاهرة لأولياء الأمور':'الشهادات متخفية عن أولياء الأمور')}catch(e){}}
 function renderGVis(){
 const b=$('gvisBody');if(!b)return;b.replaceChildren();
 const mk=(v,ic,t)=>{const x=el('button',ic+' '+t+(gradesMode===v?' ✓':''),b);
@@ -1221,6 +1238,7 @@ el('div','بيتحدّث أوتوماتيك كل ما المدرس يرصد در
 window.__gradesTick=async function(){try{
 const d=await db.doc('cfg/app').get();const v=(d&&d.exists&&d.data())||{};
 if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;
+if(v.certOn!==undefined&&!!v.certOn!==certOn){certOn=!!v.certOn;try{renderCertVis()}catch(e){};const _s0=window.__pstate;if(_s0&&_s0.k&&_s0.r){_s0.r.replaceChildren();report(_s0.k,_s0.r)}}
 const m2=(v.gradesMode==='group')?'group':'own',at2=Number(v.gradesAt)||0;
 if(at2<gradesAt)return;
 if(m2===gradesMode&&at2===gradesAt)return;
@@ -1230,6 +1248,7 @@ const st=window.__pstate;
 if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
 }catch(e){}};
 const CERT_TTL=2*24*60*60*1000;
+function msgFresh(ts){const t=Number(ts)||0;if(!t)return false;const age=Date.now()-t;return age>=-3600000&&age<=MSG_TTL}
 function certFresh(ts){const t=Number(ts)||0;if(!t)return false;const age=Date.now()-t;return age>=-3600000&&age<=CERT_TTL}
 function certRow(card,label,sub,kk,examName,mk,hintLbl){
 const row=el('div','',card,'certrow');
@@ -1266,9 +1285,10 @@ return row}
 function certsCardForChild(k,r){
 const items=[...(k.scores||[])].map(x=>({ex:x[0],mark:x[1],mk:examMark(x[1]),at:(Number(x[3])||0)||(x[2]?new Date(x[2]+'T12:00').getTime():0)})).filter(x=>certFresh(x.at));
 const c=el('div','',r,'c sec-gold');
-el('div','🎖 شهادات ابنك',c,'ch');
+el('div','🎖 شهادات الامتحانات',c,'ch');
+if(!certOn){el('div','الشهادات متخفية دلوقتي',c,'certrow-empty');return}
 if(!items.length){el('div','مفيش شهادات',c,'certrow-empty');return}
-el('div','امتحانات آخر يومين — اضغط على أي شهادة تفتحها كاملة',c,'sec');
+el('div','شهادات امتحانات آخر يومين — اضغط على أي شهادة تفتحها كاملة',c,'sec');
 items.sort((a,b)=>((b.mk&&b.mk.gap<=2)?1:0)-((a.mk&&a.mk.gap<=2)?1:0));
 items.forEach(it=>{
 if(it.mk&&it.mk.gap<=0)certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk);
@@ -1281,14 +1301,15 @@ if(!rows||!rows.length)return;
 const items=rows.map(row=>({name:row[0],ex:row[1],mark:row[3],mk:examMark(row[3]),at:row[5]})).filter(x=>certFresh(x.at));
 if(!items.length)return;
 const c=el('div','',r,'c sec-gold');
-el('div','🎖 شهادات طلاب المجموعة',c,'ch');
+el('div','🎖 شهادات امتحانات المجموعة',c,'ch');
 el('div','امتحانات آخر يومين لطلاب «'+(g||'من غير مجموعة')+'» — اضغط على أي شهادة تفتحها كاملة',c,'sec');
+if(!certOn){el('div','الشهادات متخفية دلوقتي',c,'certrow-empty');return}
 items.sort((a,b)=>(((b.mk&&b.mk.gap<=2)?1:0)-((a.mk&&a.mk.gap<=2)?1:0))||((b.mk?b.mk.got/b.mk.max:-1)-(a.mk?a.mk.got/a.mk.max:-1))||String(a.name).localeCompare(String(b.name),'ar'));
 items.forEach(it=>{const _nm=String(it.name||''),_sub=(it.ex?it.ex+' — ':'')+(it.mark||'');
 if(it.mk&&it.mk.gap<=0)certRow(c,_nm,_sub,{name:it.name,group:g},it.ex,it.mk);
 else if(it.mk&&it.mk.gap<=2)certRow(c,_nm,_sub,{name:it.name,group:g},it.ex,it.mk,'اعرض الشهادة');
 else quietRow(c,_nm,'الطالب ناقص كتير مش هياخد شهادة')})}
-const RANK=[['بيانات الطالب',0],['الامتحانات',10],['درجات المجموعة كلها',15],['ترتيب المجموعة',16],['بطل المجموعة',17],['جائزة البطل',18],['شهادات ابنك',20],['شهادة الشهر',25],['شهادات طلاب المجموعة',30],['التزام ومستوى الطالب',40],['التقييم من 100',45],['مستوى ابنك',50],['الحصة الجاية',60],['مواعيد حصص',65],['سجل الشهور',90],['حصص الشهر يوم بيوم',100],['الشهور اللي فاتت',110],['الرسائل',120]];
+const RANK=[['شهادات الامتحانات',20],['شهادات امتحانات المجموعة',30],['بيانات الطالب',0],['الامتحانات',10],['درجات المجموعة كلها',15],['ترتيب المجموعة',16],['بطل المجموعة',17],['جائزة البطل',18],['شهادات المستوى',25],['التزام ومستوى الطالب',40],['التقييم من 100',45],['مستوى ابنك',50],['الحصة الجاية',60],['مواعيد حصص',65],['سجل الشهور',90],['حصص الشهر يوم بيوم',100],['الشهور اللي فاتت',110],['الرسائل',120]];
 function secTitle(c){try{const h=c.querySelector&&c.querySelector('.ch');if(!h)return '';return String(h.textContent||'').replace(/^[^\p{L}\p{N}]+/u,'').trim()}catch(e){return ''}}
 function secRank(c){const t=secTitle(c);if(!t)return 999;for(let i=0;i<RANK.length;i++){if(t.indexOf(RANK[i][0])===0||t.indexOf(RANK[i][0])>=0)return RANK[i][1]}return 900}
 function tidyReport(r){
@@ -1322,21 +1343,23 @@ if(sch&&sch.d&&sch.d.length){const sc=card('🕒 مواعيد حصص '+(k.group|
 el('div',[6,0,1,2,3,4,5].filter(i=>sch.d.includes(i)).map(i=>(WD[i]+' '+hm((sch.ts||{})[i]||sch.t)).trim()).join('، '),sc,'msg');
 const wa=el('a','💬 كلم المدرس على واتساب',sc);wa.href='https://wa.me/201094207512';wa.target='_blank';wa.rel='noopener';wa.style.cssText='display:block;text-align:center;padding:11px;border-radius:10px;background:#146c43;color:#fff;margin-top:8px;text-decoration:none;font-weight:bold'}}catch(e){}
 
-if((k.rank||[]).length&&k.rankM===today().slice(0,7)){const rc=card('🏅 ترتيب المجموعة','sec-gold');el('div','محسوب لوحده من تقييمات الشهر — بيتحدّث مع كل حصة',rc,'sec');k.rank.forEach((x,i)=>{const row=el('div',(i+1)+'. '+x[0]+' — '+x[1]+'%',rc,'sec');if(x[0]===k.name){row.style.fontWeight='bold';row.style.background='rgba(20,108,67,.15)';row.style.borderRadius='8px';row.style.padding='4px 8px'}});const myI=k.rank.findIndex(x=>x[0]===k.name);if(myI>=0)el('div','ترتيب ابنك: '+(myI+1)+' من '+k.rank.length,rc,'sec')}
+if((k.rank||[]).length&&k.rankM===today().slice(0,7)){const rc=card('🏅 ترتيب المجموعة','sec-gold');el('div','محسوب لوحده من تقييمات الشهر — بيتحدّث مع كل حصة',rc,'sec');k.rank.forEach((x,i)=>{const row=el('div',(i+1)+'. '+x[0]+' — '+x[1]+'%',rc,'sec');if(x[0]===k.name){row.style.fontWeight='bold';row.style.background='rgba(20,108,67,.15)';row.style.borderRadius='8px';row.style.padding='4px 8px'}});const myI=k.rank.findIndex(x=>x[0]===k.name);if(myI>=0)el('div','ترتيب ابنك: '+(myI+1)+' من '+(Number(k.rankN)||k.rank.length),rc,'sec')}
 if(k.prize){const pc=card('🏆 جائزة البطل','sec-gold');el('div',k.prize,pc,'msg')}
 const chs=(k.champM===today().slice(0,7)&&Array.isArray(k.champs))?k.champs:[];
 if(chs.length){const cc=card('🏆 بطل المجموعة','sec-gold');
 if((k.champMode||champMode)==='all'){el('div','أبطال كل المجموعات',cc,'sec');chs.forEach(r=>el('div',r[0]+': '+r[1]+' — '+r[2]+'%',cc,'sec'))}
 else{const rk2=((k.rankM===today().slice(0,7)&&(k.rank||[]).length)?k.rank:[]).slice(0,2);
-if(rk2.length){rk2.forEach((r,i)=>{const ln=el('div',(i===0?'الأول: ':'التاني: ')+r[0]+' — '+r[1]+'%',cc,'msg');if(r[0]===k.name){ln.style.fontWeight='bold';ln.style.background='rgba(20,108,67,.15)';ln.style.borderRadius='8px';ln.style.padding='4px 8px'}})}
+if(rk2.length){rk2.forEach((r,i)=>{const ln=el('div',(i===0?'الأول':'التاني')+(Number(k.rankN)?' من '+k.rankN:'')+': '+r[0]+' — '+r[1]+'%',cc,'msg');if(r[0]===k.name){ln.style.fontWeight='bold';ln.style.background='rgba(20,108,67,.15)';ln.style.borderRadius='8px';ln.style.padding='4px 8px'}})}
 else{const mn=chs.find(r=>r[0]===(k.group||''));if(mn)el('div',mn[1]+' — '+mn[2]+'%',cc,'msg');else cc.remove()}}
 try{const _zp=String(champPrizes[pzKey(k.group||'')]||'').trim();if(_zp){const _pzl=el('div','🎁 الجائزة: '+_zp,cc,'msg');_pzl.style.cssText='margin-top:8px;font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:7px 9px'}}catch(e){}}
-const certCard=card('🏅 شهادة الشهر','sec-gold');
+const certCard=card('🏅 شهادات المستوى','sec-gold');
+el('div','شهادة مستوى ابنك الشهرية — بتنزل لأول مركزين في المجموعة',certCard,'sec');
+if(!certOn)el('div','الشهادات متخفية دلوقتي',certCard,'certrow-empty');
 const myRi=(k.rankM===today().slice(0,7)&&(k.rank||[]).length)?(k.rank||[]).findIndex(z=>z[0]===k.name):-1;
 const hasCert=(myRi===0||myRi===1);
-if(!hasCert){const enc=el('div','شد على ابنك علشان ياخد الشهادة الشهر الجاي',certCard,'sec');enc.style.cssText='font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:8px;margin-top:6px';
+if(certOn&&!hasCert){const enc=el('div','شد على ابنك علشان ياخد الشهادة الشهر الجاي',certCard,'sec');enc.style.cssText='font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:8px;margin-top:6px';
 el('div','الشهادة بتنزل لأول مركزين في المجموعة كل شهر',certCard,'sec')}
-if(hasCert){
+if(certOn&&hasCert){
 el('div','شهادة جاهزة فيها اسم ابنك ونسبته وترتيبه — يقدر يحفظها ويبعتها',certCard,'sec');
 const certOut=el('div','',certCard);
 try{
@@ -1360,7 +1383,7 @@ const _scr=[...(k.scores||[])].sort((x,y)=>(String(y[2]||'').localeCompare(Strin
 if(_scr.length){_scr.forEach(([a,b,day,at],i)=>{const row=el('div','',nbox,'sec exrow c'+(i%6)+(i===0?' newx':''));const _hd=el('div','',row,'r');_hd.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';const _nm=el('span',a+' : '+b+(day?' — '+dn(day):''),_hd);_nm.style.cssText='flex:1 1 auto;min-width:0';if(isNewExam(at))el('span','🆕 جديد',_hd,'newb');else if(i===0)el('span','الأحدث',_hd,'ex-tag');const m=examMark(b);if(m){const fill=el('i','',el('div','',row,'bar'));fill.style.width=Math.min(100,m.got*100/m.max)+'%';if(m.gap<=2){if(i>0)el('span','🏅 شهادة تقدير',row,'certbadge')}}});
 const _l0=_scr[0]||[];const _lm=examMark(_l0[1]);
 const _lat=(Number(_l0[3])||0)||(_l0[2]?new Date(_l0[2]+'T12:00').getTime():0);
-if(_lm&&certFresh(_lat)){
+if(_lm&&certFresh(_lat)&&certOn){
 if(_lm.gap<=0)certRow(EXC,String(_l0[0]||'شهادة تقدير'),String(_l0[1]||''),k,_l0[0],_lm);
 else if(_lm.gap<=2)certRow(EXC,String(_l0[0]||'شهادة تقدير'),String(_l0[1]||''),k,_l0[0],_lm,'اعرض الشهادة');
 else quietRow(EXC,String(_l0[0]||'امتحان'),'ابنك ناقص كتير مش هياخد شهادة')}}else el('div','مفيش درجات نظرية لسه',nbox,'sec');
@@ -1491,8 +1514,8 @@ const ML={pm:'خاصة ليك',msg:'للمجموعة',all:'لكل أولياء �
 const _conv=[];(k.msgs||[]).forEach(x=>_conv.push({at:x.at||0,by:'t',t:x.t,kind:x.k}));
 const mc=card('📨 الرسائل','sec-purple');const _convBox=el('div','',mc);
 const _convDraw=()=>{_convBox.replaceChildren();
-if(!_conv.length){el('div','مفيش رسائل لسه',_convBox,'sec');return}
-_conv.slice().sort((x,y)=>x.at-y.at).forEach(x=>{const row=el('div','',_convBox,'sec');
+if(!_conv.filter(x=>msgFresh(x.at)).length){el('div','مفيش رسائل لسه',_convBox,'sec');return}
+_conv.filter(x=>msgFresh(x.at)).slice().sort((x,y)=>x.at-y.at).forEach(x=>{const row=el('div','',_convBox,'sec');
 const who=x.by==='t'?('المدرس'+(x.kind&&ML[x.kind]?' — '+ML[x.kind]:'')):'أنا';
 const hd=el('div',who+' — '+new Date(x.at).toLocaleString('ar-EG'),row);
 hd.style.cssText='font-size:11px;opacity:.6';
@@ -1572,13 +1595,49 @@ if(_cv.grades)gradesData=_cv.grades;
 if(_cv.champ)champMode=_cv.champ;
 if(_cv.certPhoto!==undefined)certPhotoMode=_cv.certPhoto;
 if(_cv.whoMode)whoMode=(_cv.whoMode==='all')?'all':'own';
-if(_cv.prizes&&typeof _cv.prizes==='object')champPrizes=_cv.prizes}catch(e){}
+if(_cv.prizes&&typeof _cv.prizes==='object')champPrizes=_cv.prizes;
+if(_cv.certOn!==undefined)certOn=!!_cv.certOn}catch(e){}
 $('home').hidden=true;$('panel').hidden=false;say('');draw();try{if(gradesMode==='group')pushGrades(true)}catch(e){}
 setTimeout(()=>{try{const m=today().slice(0,7);const need=Object.values(kids).filter(x=>x.rankM!==m||x.champM!==m);
 if(need.length){need.forEach((x,i)=>setTimeout(()=>{try{save(x)}catch(e){}},i*120))}}catch(e){}},1200);
-db.collection('inbox').onSnapshot(q=>{const box=$('inbox');box.replaceChildren();try{const mc=$('msgCount');if(mc)mc.textContent=q.docs.length}catch(e){}if(!q.docs.length)box.textContent='مفيش رسايل';
+function markRead(rid,at){try{const R=JSON.parse(localStorage.getItem('t3read')||'{}');const k2=String(rid||'');R[k2]=Math.max(Number(R[k2])||0,Number(at)||0);localStorage.setItem('t3read',JSON.stringify(R))}catch(e){}}
+function showMsgBar(n){try{
+let b=document.getElementById('msgBar');
+if(!n){if(b)b.remove();return}
+const jump=()=>{const d=document.getElementById('msgs');if(d){d.open=true;try{d.scrollIntoView({block:'center'})}catch(e){}}};
+if(!b){b=document.createElement('div');b.id='msgBar';
+b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99998;background:#a4441c;color:#fff;padding:12px;text-align:center;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer';
+b.onclick=jump;document.body.appendChild(b)}
+b.replaceChildren();
+const t=document.createElement('div');t.textContent='📨 عندك '+n+' رسالة جديدة من أولياء الأمور';
+const bt=document.createElement('button');bt.textContent='افتح الرسايل';
+bt.style.cssText='margin-top:8px;padding:8px 18px;border-radius:8px;border:0;background:#fff;color:#a4441c;font:inherit;font-weight:bold';
+bt.onclick=e=>{try{e.stopPropagation()}catch(x){};jump()};
+b.appendChild(t);b.appendChild(bt);
+}catch(e){}}
+function paintInboxBadge(){try{
+const docs=window.__inboxDocs||[];
+const R=(()=>{try{return JSON.parse(localStorage.getItem('t3read')||'{}')}catch(e){return {}}})();
+let n=0,tot=0;
+docs.forEach(d=>{const m=(d&&d.data)?d.data():{};if(m.phone&&!m.text&&!(typeof m.audio==='string'&&m.audio))return;if(!msgFresh(m.at))return;tot++;if((Number(m.at)||0)>(Number(R[m.rid])||0))n++});
+const mc=$('msgCount');
+if(mc){mc.textContent=n>0?String(n):String(tot);mc.className=n>0?'msgbadge':''}
+showMsgBar(n);
+}catch(e){}}
+db.collection('inbox').onSnapshot(q=>{const box=$('inbox');box.replaceChildren();try{window.__inboxDocs=[...q.docs];paintInboxBadge()}catch(e){}if(!q.docs.length)box.textContent='مفيش رسايل';
 try{[...q.docs].filter(d=>{const m=d.data()||{};return m.phone&&!m.text&&!(typeof m.audio==='string'&&m.audio)}).forEach(d=>applyPhoneMsg(d))}catch(e){}
-[...q.docs].filter(d=>{const m=d.data()||{};return !(m.phone&&!m.text&&!(typeof m.audio==='string'&&m.audio))}).sort((a,b)=>b.data().at-a.data().at).forEach(d=>{const m=d.data(),c=el('div','',box,'c');el('b',m.name,c);if(m.text)el('div',m.text,c).style.whiteSpace='pre-wrap';if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/')){const au=el('audio','',c);au.controls=true;au.src=m.audio;au.style.width='100%'}if(Array.isArray(m.thread)&&m.thread.length){const th=el('div','',c);th.style.cssText='margin:6px 0;padding:6px 10px;border-right:3px solid #1c8b80;background:rgba(28,139,128,.07);border-radius:8px';m.thread.forEach(x=>{const ln=el('div','',th);ln.style.cssText='font-size:13px;margin:5px 0';const hd=el('div','ردّك — '+new Date(x.at).toLocaleString('ar-EG'),ln);hd.style.cssText='font-size:11px;opacity:.6';const bd=el('div',x.t,ln);bd.style.whiteSpace='pre-wrap'})}el('small',new Date(m.at).toLocaleString('ar-EG'),c);const rt=el('textarea','',c);rt.rows=2;rt.placeholder='اكتب ردك';const rb=el('button','رد على ولي الأمر',c);rb.onclick=async()=>{const v=rt.value.trim();if(!v)return say('اكتب الرد');rb.disabled=true;say('بيبعت…');for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){k.pm=v;save(k);try{const th=(Array.isArray(m.thread)?m.thread:[]).concat([{by:'t',t:v,at:Date.now()}]);await d.ref.set({thread:th},{merge:true})}catch(e){}rt.value='';rb.disabled=false;draw();return}}rb.disabled=false;say('الطالب ده مش موجود')};const vb=el('button','🎤 رد بصوتك',c);vb.onclick=async()=>{for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){const going=rec&&rec.code===k.code;await toggleRec(k);vb.textContent=!going&&rec?'⏹ وقف وابعت':'🎤 رد بصوتك';return}}say('الطالب ده مش موجود')};const x=el('button','امسح',c);x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد المسح؟';return}db.doc('inbox/'+d.id).delete().then(()=>setUndo('↩️ رجّع الرسالة',()=>{db.collection('inbox').add({name:m.name,text:m.text,audio:m.audio,at:m.at,rid:m.rid}).catch(()=>{})})).catch(()=>say('المسح فشل'))}})},()=>{$('inbox').textContent='الرسايل ما اتحملتش'})
+[...q.docs].filter(d=>{const m=d.data()||{};return !(m.phone&&!m.text&&!(typeof m.audio==='string'&&m.audio))&&msgFresh(m.at)}).sort((a,b)=>b.data().at-a.data().at).forEach(d=>{const m=d.data(),c0=el('div','',box,'c');
+const _rd=(()=>{try{return JSON.parse(localStorage.getItem('t3read')||'{}')}catch(e){return {}}})();
+const _unread=(Number(m.at)||0)>(Number(_rd[m.rid])||0);
+const _hd=el('div','',c0,'msg-hd');_hd.style.cssText='display:flex;align-items:center;gap:8px;cursor:pointer';
+const _nm=el('b',String(m.name||''),_hd);_nm.style.cssText='flex:1;min-width:0;font-size:14px';
+if(_unread)el('span','جديد',_hd,'msgbadge');
+el('span',new Date(m.at).toLocaleDateString('ar-EG'),_hd,'msgdate');
+const _cv=el('span','▾',_hd,'chev');
+const c=el('div','',c0);c.hidden=!openMsgs.has(d.id);_cv.style.transform=c.hidden?'rotate(0deg)':'rotate(180deg)';
+_hd.onclick=()=>{const open=c.hidden;c.hidden=!open;if(open)openMsgs.add(d.id);else openMsgs.delete(d.id);_cv.style.transform=open?'rotate(180deg)':'rotate(0deg)';
+if(open&&_unread){markRead(m.rid,m.at);const bd=_hd.querySelector('.msgbadge');if(bd)bd.remove();paintInboxBadge()}};
+if(m.text)el('div',m.text,c).style.whiteSpace='pre-wrap';if(typeof m.audio==='string'&&m.audio.startsWith('data:audio/')){const au=el('audio','',c);au.controls=true;au.src=m.audio;au.style.width='100%'}if(Array.isArray(m.thread)&&m.thread.length){const th=el('div','',c);th.style.cssText='margin:6px 0;padding:6px 10px;border-right:3px solid #1c8b80;background:rgba(28,139,128,.07);border-radius:8px';m.thread.forEach(x=>{const ln=el('div','',th);ln.style.cssText='font-size:13px;margin:5px 0';const hd=el('div','ردّك — '+new Date(x.at).toLocaleString('ar-EG'),ln);hd.style.cssText='font-size:11px;opacity:.6';if(x.ok){const sc=el('span','✓ اتبعت',hd);sc.style.cssText='color:#1c8b80;font-weight:bold;margin-inline-start:6px'}const bd=el('div',x.t,ln);bd.style.whiteSpace='pre-wrap'})}el('small',new Date(m.at).toLocaleString('ar-EG'),c);const rt=el('textarea','',c);rt.rows=2;rt.placeholder='اكتب ردك';const rb=el('button','رد على ولي الأمر',c);rb.onclick=async()=>{const v=rt.value.trim();if(!v)return say('اكتب الرد');rb.disabled=true;say('بيبعت…');for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){k.pm=v;save(k);try{const th=(Array.isArray(m.thread)?m.thread:[]).concat([{by:'t',t:v,at:Date.now(),ok:1}]);await d.ref.set({thread:th},{merge:true})}catch(e){}rt.value='';rb.disabled=false;draw();return}}rb.disabled=false;say('الطالب ده مش موجود')};const vb=el('button','🎤 رد بصوتك',c);vb.onclick=async()=>{for(const k of Object.values(kids)){if((await keys(k.code)).id===m.rid){const going=rec&&rec.code===k.code;await toggleRec(k);vb.textContent=!going&&rec?'⏹ وقف وابعت':'🎤 رد بصوتك';return}}say('الطالب ده مش موجود')};const x=el('button','امسح',c);x.onclick=()=>{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='تأكيد المسح؟';return}db.doc('inbox/'+d.id).delete().then(()=>setUndo('↩️ رجّع الرسالة',()=>{db.collection('inbox').add({name:m.name,text:m.text,audio:m.audio,at:m.at,rid:m.rid}).catch(()=>{})})).catch(()=>say('المسح فشل'))}})},()=>{$('inbox').textContent='الرسايل ما اتحملتش'})
 }catch(e){await firebase.auth().signOut();say('الصفحة دي للمدرس بس، أو التحميل فشل.')}};
 $('see').onclick=async()=>{
 const code=$('code').value.trim().toUpperCase();if(!code)return say('اكتب الكود');try{localStorage.setItem('t3code',code)}catch(e){}
@@ -1613,7 +1672,7 @@ setTimeout(()=>{try{window.__checkUpd()}catch(e){}},4000);
 setInterval(()=>{try{window.__checkUpd()}catch(e){}try{window.__gradesTick()}catch(e){}},30000);
 try{document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{window.__checkUpd()}catch(e){}try{window.__gradesTick()}catch(e){}}})}catch(e){}
 db.doc('cfg/app').get().then(d=>{const v=(d&&d.exists&&d.data())||{};if(v.champ)champMode=v.champ;if(v.certPhoto!==undefined)certPhotoMode=v.certPhoto;
-if(v.gradesMode)gradesMode=(v.gradesMode==='group')?'group':'own';if(v.whoMode)whoMode=(v.whoMode==='all')?'all':'own';if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;if(v.gradesAt)gradesAt=Number(v.gradesAt)||0;if(v.grades)gradesData=v.grades;
+if(v.gradesMode)gradesMode=(v.gradesMode==='group')?'group':'own';if(v.whoMode)whoMode=(v.whoMode==='all')?'all':'own';if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;if(v.certOn!==undefined)certOn=!!v.certOn;if(v.gradesAt)gradesAt=Number(v.gradesAt)||0;if(v.grades)gradesData=v.grades;
 try{renderGVis()}catch(e){}
 const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
 if(typeof draw==='function'&&!$('panel').hidden)draw()}).catch(()=>{});
