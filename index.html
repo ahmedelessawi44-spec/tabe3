@@ -287,7 +287,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01z';
+const APP_V='2027-01-01aa';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -533,6 +533,11 @@ const pz=el('input','',_wrap);pz.placeholder='اكتب الجائزة اللي �
 pz.style.cssText='width:100%;margin:0';
 pz.onchange=()=>{_ck.prize=pz.value.trim();save(_ck);say('اتحفظت جائزة البطل');draw()}}}
 rkAll.forEach((r,i)=>{const row=el('div',(i+1)+'. '+r[0]+' — '+(r[1]===null?'لسه مفيش':r[1]+'%'),chC,'sec');if(r[1]!==null&&champOne&&r[0]===champOne[0]){row.style.fontWeight='bold';row.style.background='rgba(20,108,67,.15)';row.style.borderRadius='8px';row.style.padding='4px 8px'}});
+try{const _gw=el('div','',chC);_gw.style.cssText='margin:8px 0 6px;padding-top:8px;border-top:1px dashed #c9d2dd';
+const _gl=el('div','🎁 الجائزة — بتظهر لأولياء الأمور في كارت بطل المجموعة',_gw);_gl.style.cssText='font-size:12px;opacity:.75;margin-bottom:3px';
+const _gi=el('input','',_gw);_gi.placeholder='اكتب جائزة الشهر — سيبها فاضية تخفيها';_gi.value=champPrizes[pzKey(grp)]||'';
+_gi.style.cssText='width:100%;margin:0';
+_gi.onchange=()=>{saveChampPrize(grp,_gi.value);_gi.value=String(champPrizes[pzKey(grp)]||'');say(_gi.value?'اتحفظت الجائزة':'اتشالت الجائزة')}}catch(e){}
 
 const csel=el('select','',chC);csel.add(new Option('كل ولي أمر يشوف بطل مجموعته بس','own'));csel.add(new Option('يشوف أبطال كل المجموعات','all'));csel.value=champMode;
 const psel=el('select','',chC);psel.add(new Option('صورتي تظهر على الشهادة','1'));psel.add(new Option('صورتي مخفية من الشهادة','0'));psel.value=String(certPhotoMode?1:0);
@@ -823,9 +828,11 @@ marks.forEach(x=>x[1].onchange=()=>{saveMarks([x]);last=ex.value.trim()});
 const pb=el('details','',f,'c');el('summary','📢 ابعت نتيجة امتحان لأولياء الأمور',pb);
 const xs=el('select','',pb);xs.setAttribute('aria-label','الامتحان');
 const fillX=()=>{const v=xs.value;xs.replaceChildren();xs.add(new Option('اختار الامتحان',''));[...new Set(mine.flatMap(k=>(k.scores||[]).map(x=>x[0])))].forEach(n=>xs.add(new Option(n)));xs.value=v};fillX();pb.ontoggle=fillX;xs.onfocus=fillX;
-const who=el('select','',pb);who.setAttribute('aria-label','مين يشوف الدرجات');who.add(new Option('كل ولي أمر يشوف درجة ابنه بس','own'));who.add(new Option('الكل يشوف درجات كل المجموعة','all'));
+const who=el('select','',pb);who.setAttribute('aria-label','مين يشوف الدرجات');who.add(new Option('كل ولي أمر يشوف درجة ابنه بس','own'));who.add(new Option('الكل يشوف درجات كل المجموعة','all'));who.value=(whoMode==='all')?'all':'own';
 const send=el('button','ابعت النتيجة',pb),share=el('a','',pb);
-who.onchange=xs.onchange=()=>{delete send.dataset.sure;delete send.dataset.sent2;send.textContent='ابعت النتيجة';share.textContent=''};
+const _whoReset=()=>{delete send.dataset.sure;delete send.dataset.sent2;send.textContent='ابعت النتيجة';share.textContent=''};
+who.onchange=()=>{whoMode=(who.value==='all')?'all':'own';try{db.doc('cfg/app').set({whoMode:whoMode},{merge:true}).catch(()=>{})}catch(e){};_whoReset()};
+xs.onchange=_whoReset;
 send.onclick=()=>{const name=xs.value;if(!name)return say('اختار الامتحان الأول');const pub=who.value==='all';
 if(pub&&!send.dataset.sure){send.dataset.sure=1;send.textContent='أسماء ودرجات الكل هتظهر لكل أولياء الأمور — اضغط تاني';return}
 const already=mine.some(k=>(k.results||[]).some(x=>x.name===name&&x.at));
@@ -1104,7 +1111,7 @@ catch(e){say('المشاركة ما تمتش — جرّب «حفظ الشهاد�
 }catch(e){}
 return c}
 /* ---- group grades visibility ---- */
-let gradesMode='own',gradesData=null,gradesAt=0,gT=null;
+let gradesMode='own',gradesData=null,gradesAt=0,gT=null,whoMode='own',champPrizes={};
 const grpKey=k=>k.group||'';
 function latestExam(k){const a=[...(k.scores||[])].sort((x,y)=>(String(y[2]||'').localeCompare(String(x[2]||''))||((Number(y[3])||0)-(Number(x[3])||0))));return a[0]||null}
 function gradesPayload(){
@@ -1120,6 +1127,8 @@ gradesData=pl;gradesAt=Date.now();
 const p={gradesMode:gradesMode,gradesAt:gradesAt,gradesM:today().slice(0,7),grades:pl};
 try{db.doc('cfg/app').set(p,{merge:true}).catch(()=>{})}catch(e){}}
 function pushGrades(now){if(gT){clearTimeout(gT);gT=null}if(now){writeGrades();return}gT=setTimeout(()=>{gT=null;writeGrades()},700)}
+const pzKey=g=>{const t=String(g||'').trim();return t==='من غير مجموعة'?'':t};
+function saveChampPrize(g,v){try{const m=Object.assign({},champPrizes),t=String(v||'').trim();if(t)m[pzKey(g)]=t;else delete m[pzKey(g)];champPrizes=m;db.doc('cfg/app').set({prizes:m},{merge:true}).catch(()=>{})}catch(e){}}
 function setGradesMode(v){
 gradesMode=(v==='group')?'group':'own';
 pushGrades(true);
@@ -1159,7 +1168,9 @@ el('div',row[4]==null?'—':String(row[4]),line,'grp-num')});
 el('div','بيتحدّث أوتوماتيك كل ما المدرس يرصد درجات جديدة',c,'sec')}
 window.__gradesTick=async function(){try{
 const d=await db.doc('cfg/app').get();const v=(d&&d.exists&&d.data())||{};
+if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;
 const m2=(v.gradesMode==='group')?'group':'own',at2=Number(v.gradesAt)||0;
+if(at2<gradesAt)return;
 if(m2===gradesMode&&at2===gradesAt)return;
 gradesMode=m2;gradesAt=at2;gradesData=v.grades||null;
 try{renderGVis()}catch(e){}
@@ -1266,7 +1277,8 @@ if(chs.length){const cc=card('🏆 بطل المجموعة','sec-gold');
 if((k.champMode||champMode)==='all'){el('div','أبطال كل المجموعات',cc,'sec');chs.forEach(r=>el('div',r[0]+': '+r[1]+' — '+r[2]+'%',cc,'sec'))}
 else{const rk2=((k.rankM===today().slice(0,7)&&(k.rank||[]).length)?k.rank:[]).slice(0,2);
 if(rk2.length){rk2.forEach((r,i)=>{const ln=el('div',(i===0?'الأول: ':'التاني: ')+r[0]+' — '+r[1]+'%',cc,'msg');if(r[0]===k.name){ln.style.fontWeight='bold';ln.style.background='rgba(20,108,67,.15)';ln.style.borderRadius='8px';ln.style.padding='4px 8px'}})}
-else{const mn=chs.find(r=>r[0]===(k.group||''));if(mn)el('div',mn[1]+' — '+mn[2]+'%',cc,'msg');else cc.remove()}}}
+else{const mn=chs.find(r=>r[0]===(k.group||''));if(mn)el('div',mn[1]+' — '+mn[2]+'%',cc,'msg');else cc.remove()}}
+try{const _zp=String(champPrizes[pzKey(k.group||'')]||'').trim();if(_zp){const _pzl=el('div','🎁 الجائزة: '+_zp,cc,'msg');_pzl.style.cssText='margin-top:8px;font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:7px 9px'}}catch(e){}}
 const certCard=card('🏅 شهادة الشهر','sec-gold');
 const myRi=(k.rankM===today().slice(0,7)&&(k.rank||[]).length)?(k.rank||[]).findIndex(z=>z[0]===k.name):-1;
 const hasCert=(myRi===0||myRi===1);
@@ -1501,6 +1513,14 @@ const q=await db.collection('roster').get();
 q.docs.forEach(d=>{if(d.id!=='_check')kids[d.id]=JSON.parse(d.data().j)});
 try{localStorage.setItem('rosterCache',JSON.stringify(kids))}catch(e){}
 try{db.doc('cfg/app').set({ver:APP_V},{merge:true})}catch(e){}
+try{const _cd=await db.doc('cfg/app').get();const _cv=(_cd&&_cd.exists&&_cd.data())||{};
+if(_cv.gradesMode)gradesMode=(_cv.gradesMode==='group')?'group':'own';
+if(_cv.gradesAt)gradesAt=Number(_cv.gradesAt)||0;
+if(_cv.grades)gradesData=_cv.grades;
+if(_cv.champ)champMode=_cv.champ;
+if(_cv.certPhoto!==undefined)certPhotoMode=_cv.certPhoto;
+if(_cv.whoMode)whoMode=(_cv.whoMode==='all')?'all':'own';
+if(_cv.prizes&&typeof _cv.prizes==='object')champPrizes=_cv.prizes}catch(e){}
 $('home').hidden=true;$('panel').hidden=false;say('');draw();try{if(gradesMode==='group')pushGrades(true)}catch(e){}
 setTimeout(()=>{try{const m=today().slice(0,7);const need=Object.values(kids).filter(x=>x.rankM!==m||x.champM!==m);
 if(need.length){need.forEach((x,i)=>setTimeout(()=>{try{save(x)}catch(e){}},i*120))}}catch(e){}},1200);
@@ -1541,7 +1561,7 @@ setTimeout(()=>{try{window.__checkUpd()}catch(e){}},4000);
 setInterval(()=>{try{window.__checkUpd()}catch(e){}try{window.__gradesTick()}catch(e){}},30000);
 try{document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{window.__checkUpd()}catch(e){}try{window.__gradesTick()}catch(e){}}})}catch(e){}
 db.doc('cfg/app').get().then(d=>{const v=(d&&d.exists&&d.data())||{};if(v.champ)champMode=v.champ;if(v.certPhoto!==undefined)certPhotoMode=v.certPhoto;
-if(v.gradesMode)gradesMode=(v.gradesMode==='group')?'group':'own';if(v.gradesAt)gradesAt=Number(v.gradesAt)||0;if(v.grades)gradesData=v.grades;
+if(v.gradesMode)gradesMode=(v.gradesMode==='group')?'group':'own';if(v.whoMode)whoMode=(v.whoMode==='all')?'all':'own';if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;if(v.gradesAt)gradesAt=Number(v.gradesAt)||0;if(v.grades)gradesData=v.grades;
 try{renderGVis()}catch(e){}
 const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
 if(typeof draw==='function'&&!$('panel').hidden)draw()}).catch(()=>{});
