@@ -149,6 +149,8 @@ body.tmode #swBack{display:block}
 .fast-sum{text-align:center;margin:auto;display:flex;flex-direction:column;gap:14px;align-items:center;font-size:17px;font-weight:bold;color:#0b2545}
 .fast-sum .fast-big{font-size:26px}
 .fast-sum button{width:auto;padding:12px 30px;margin:0}
+#rep > .c{margin:14px 0}
+#rep > .c:first-child{margin-top:0}
 </style>
 </head>
 <body>
@@ -272,7 +274,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01v';
+const APP_V='2027-01-01w';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -1198,7 +1200,26 @@ el('div','امتحانات آخر يومين لطلاب «'+(g||'من غير م�
 items.sort((a,b)=>(((b.mk&&b.mk.gap<=2)?1:0)-((a.mk&&a.mk.gap<=2)?1:0))||((b.mk?b.mk.got/b.mk.max:-1)-(a.mk?a.mk.got/a.mk.max:-1))||String(a.name).localeCompare(String(b.name),'ar'));
 items.forEach(it=>{if(it.mk&&it.mk.gap<=2)certRow(c,String(it.name||''),(it.ex?it.ex+' — ':'')+(it.mark||''),{name:it.name,group:g},it.ex,it.mk);
 else quietRow(c,String(it.name||''),'مفيش شهادة'+(it.ex?' — '+it.ex:'')+(it.mark?' — '+it.mark:''))})}
-function report(k,r){
+const RANK=[['بيانات الطالب',0],['الامتحانات',10],['درجات المجموعة كلها',15],['ترتيب المجموعة',16],['بطل المجموعة',17],['جائزة البطل',18],['شهادات ابنك',20],['شهادة الشهر',25],['شهادات طلاب المجموعة',30],['التزام ومستوى الطالب',40],['التقييم من 100',45],['مستوى ابنك',50],['الحصة الجاية',60],['مواعيد حصص',65],['سجل الشهور',90],['حصص الشهر يوم بيوم',100],['الشهور اللي فاتت',110],['الرسائل',120]];
+function secTitle(c){try{const h=c.querySelector&&c.querySelector('.ch');if(!h)return '';return String(h.textContent||'').replace(/^[^\p{L}\p{N}]+/u,'').trim()}catch(e){return ''}}
+function secRank(c){const t=secTitle(c);if(!t)return 999;for(let i=0;i<RANK.length;i++){if(t.indexOf(RANK[i][0])===0||t.indexOf(RANK[i][0])>=0)return RANK[i][1]}return 900}
+function tidyReport(r){
+try{
+[...r.children].forEach(c=>{
+if(!c.classList||!c.classList.contains('c'))return;
+const cl=c.cloneNode(true);const h=cl.querySelector('.ch');if(h)h.remove();
+const txt=String(cl.textContent||'').trim();
+const hasBits=!!cl.querySelector('input,button,a,img,canvas,select,textarea');
+if(!txt&&!hasBits)c.style.display='none';
+});
+}catch(e){}
+try{
+const kids=[...r.children].map((c,i)=>({c,i,k:secRank(c)}));
+kids.sort((a,b)=>a.k-b.k||a.i-b.i).forEach(o=>r.appendChild(o.c));
+}catch(e){}
+}
+function report(k,r){try{_reportBody(k,r)}catch(e){}try{tidyReport(r)}catch(e){}}
+function _reportBody(k,r){
 try{window.__pstate={k:k,r:r}}catch(e){}
 const card=(title,cls)=>{const c=el('div','',r,'c '+(cls||'sec-navy'));if(title)el('div',title,c,'ch');return c};
 try{const sch=((k.sch&&k.sch.d&&k.sch.d.length)?k.sch:groupSch(k.group||''));
