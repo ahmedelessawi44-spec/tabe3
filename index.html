@@ -100,7 +100,14 @@ body.tmode #swBack{display:block}
 .certbadge{display:inline-block;background:#f6e9c8;border:1px solid #dcc38a;color:#8a6d2f;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:bold;white-space:nowrap}
 .nextline{font-size:13px;font-weight:bold;color:#1d4e89;background:rgba(29,78,137,.09);border-radius:8px;padding:6px 10px;margin-top:6px;text-align:center}
 .grp-hd{display:grid;grid-template-columns:1fr 4.4em 3.4em 3.4em;gap:6px;padding:0 6px 4px;font-size:11px;font-weight:bold;opacity:.65}
-.grp-row{display:grid;grid-template-columns:1fr 4.4em 3.4em 3.4em;gap:6px;align-items:center;padding:7px 6px;border-bottom:1px solid var(--line);font-size:13px}
+.grp-item{border-bottom:1px solid var(--line);padding:2px 0 4px}
+.grp-row{display:grid;grid-template-columns:1fr 4.4em 3.4em 3.4em;gap:6px;align-items:center;padding:6px 6px 2px;font-size:13px}
+.certrow{border-bottom:1px solid var(--line);padding:3px 0}
+.certrowbtn{width:100%;display:flex;align-items:center;gap:8px;text-align:right;background:transparent;border:0;font:inherit;padding:8px 6px;border-radius:9px;color:var(--ink);cursor:pointer}
+.certrow-nm{flex:1 1 auto;min-width:0;font-weight:bold;font-size:14px;line-height:1.4}
+.certrow-sub{font-size:11px;opacity:.65;font-weight:normal;margin-top:2px}
+.certrow-ic{font-size:17px;flex:none;opacity:.85}
+.certrow-wrap{padding:0 4px 8px}
 .grp-row.me{background:rgba(20,108,67,.12);border-radius:8px;font-weight:bold}
 .grp-nm{min-width:0;overflow-wrap:anywhere;font-weight:bold}
 .grp-ex{font-size:11px;opacity:.65;font-weight:normal;margin-top:1px}
@@ -247,7 +254,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01r';
+const APP_V='2027-01-01s';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -1005,7 +1012,7 @@ function gradesPayload(){
 const m=today().slice(0,7),out={},all=Object.values(kids);
 all.forEach(k=>{const g=grpKey(k);if(!out[g])out[g]=[]});
 all.forEach(k=>{const le=latestExam(k),mk=le?examMark(le[1]):null;
-out[grpKey(k)].push([String(k.name||''),le?String(le[0]||''):'',mk?Math.round(mk.got*100/mk.max):null,mk?(mk.got+' من '+mk.max):(le?String(le[1]||''):''),score(k,m)])});
+out[grpKey(k)].push([String(k.name||''),le?String(le[0]||''):'',mk?Math.round(mk.got*100/mk.max):null,mk?(mk.got+' من '+mk.max):(le?String(le[1]||''):''),score(k,m),(le&&Number(le[3]))||0])});
 return {m:m,at:Date.now(),g:out}}
 function writeGrades(){
 if(!Object.keys(kids).length)return;
@@ -1042,7 +1049,8 @@ const hd=el('div','',c,'grp-hd');
 el('div','الطالب',hd);el('div','الدرجة',hd,'grp-num');el('div','النسبة',hd,'grp-num');el('div','التقييم',hd,'grp-num');
 const list=rows.slice().sort((a,b)=>((b[2]==null?-1:b[2])-(a[2]==null?-1:a[2]))||String(a[0]).localeCompare(String(b[0]),'ar'));
 list.forEach((row,i)=>{
-const line=el('div','',c,'grp-row'+(row[0]===k.name?' me':''));
+const item=el('div','',c,'grp-item');
+const line=el('div','',item,'grp-row'+(row[0]===k.name?' me':''));
 const nm=el('div','',line,'grp-nm');
 el('div',(i+1)+'. '+(row[0]||''),nm);
 if(row[1])el('div',row[1],nm,'grp-ex');
@@ -1059,6 +1067,44 @@ try{renderGVis()}catch(e){}
 const st=window.__pstate;
 if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
 }catch(e){}};
+const CERT_TTL=2*24*60*60*1000;
+function certFresh(ts){const t=Number(ts)||0;if(!t)return false;const age=Date.now()-t;return age>=-3600000&&age<=CERT_TTL}
+function certRow(card,label,sub,kk,examName,mk){
+const row=el('div','',card,'certrow');
+const btn=el('button','',row,'certrowbtn');
+btn.setAttribute('aria-label','افتح شهادة '+label);
+const tx=el('div','',btn,'certrow-nm');
+el('div',label,tx);
+if(sub)el('div',sub,tx,'certrow-sub');
+el('span','🎖',btn,'certrow-ic');
+const wrap=el('div','',row,'certrow-wrap');wrap.hidden=true;
+btn.onclick=()=>{
+const wasOpen=!wrap.hidden;
+try{card.querySelectorAll('.certrow-wrap').forEach(x=>{x.hidden=true})}catch(e){}
+if(wasOpen)return;
+wrap.replaceChildren();
+try{examCertCard(wrap,kk,examName,mk)}catch(e){}
+wrap.hidden=false;
+try{wrap.scrollIntoView({block:'nearest'})}catch(e){}
+}}
+function certsCardForChild(k,r){
+const items=[...(k.scores||[])].map(x=>({ex:x[0],mark:x[1],mk:examMark(x[1]),at:(Number(x[3])||0)||(x[2]?new Date(x[2]+'T12:00').getTime():0)})).filter(x=>x.mk&&x.mk.gap<=2&&certFresh(x.at));
+if(!items.length)return;
+const c=el('div','',r,'c sec-gold');
+el('div','🎖 شهادات ابنك',c,'ch');
+el('div','شهادات آخر يومين — اضغط على أي واحدة تفتح الشهادة كاملة',c,'sec');
+items.forEach(it=>certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk))}
+function certsCardForGroup(k,r){
+if(gradesMode!=='group')return;
+const g=grpKey(k),rows=gradesData&&gradesData.g&&gradesData.g[g];
+if(!rows||!rows.length)return;
+const items=rows.map(row=>({name:row[0],ex:row[1],mark:row[3],mk:examMark(row[3]),at:row[5]})).filter(x=>x.mk&&x.mk.gap<=2&&certFresh(x.at));
+if(!items.length)return;
+const c=el('div','',r,'c sec-gold');
+el('div','🎖 شهادات طلاب المجموعة',c,'ch');
+el('div','شهادات آخر يومين لطلاب «'+(g||'من غير مجموعة')+'» — اضغط على أي واحدة تفتح الشهادة كاملة',c,'sec');
+items.sort((a,b)=>((b.mk.got/b.mk.max)-(a.mk.got/a.mk.max))||String(a.name).localeCompare(String(b.name),'ar'));
+items.forEach(it=>certRow(c,String(it.name||''),(it.ex?it.ex+' — ':'')+(it.mark||''),{name:it.name,group:g},it.ex,it.mk))}
 function report(k,r){
 try{window.__pstate={k:k,r:r}}catch(e){}
 const card=(title,cls)=>{const c=el('div','',r,'c '+(cls||'sec-navy'));if(title)el('div',title,c,'ch');return c};
@@ -1132,7 +1178,9 @@ a.textContent='✔ تم';a.style.background='#5c6b7a';a.style.cursor='default';l
 try{window.open(examUrl(x),'_blank','noopener')}catch(e){location.href=examUrl(x)}};
 if(st==='open'&&(_d1||_d2)){const n2=el('div','📅 متاح لحد '+dn(_d2||_d1),wrap,'sec');n2.style.cssText='font-size:12px;opacity:.65;margin:-4px 0 6px'}});
 }).catch(()=>{try{ebox.textContent='مش قادر أجيب الامتحانات'}catch(e){}})}catch(e){}
+try{certsCardForChild(k,r)}catch(e){}
 try{grpGradesCard(k,r)}catch(e){}
+try{certsCardForGroup(k,r)}catch(e){}
 try{const _b=$('pmBtn');if(_b)_b.hidden=false}catch(e){}
 const head=card('👤 بيانات الطالب','sec-navy');el('h2',k.name,head);if(k.group)el('div','المجموعة: '+k.group,head);
 const _statLine=el('div','',head);_statLine.style.cssText='font-size:14px;margin-top:8px;font-weight:bold';
@@ -1276,7 +1324,7 @@ const q=await db.collection('roster').get();
 q.docs.forEach(d=>{if(d.id!=='_check')kids[d.id]=JSON.parse(d.data().j)});
 try{localStorage.setItem('rosterCache',JSON.stringify(kids))}catch(e){}
 try{db.doc('cfg/app').set({ver:APP_V},{merge:true})}catch(e){}
-$('home').hidden=true;$('panel').hidden=false;say('');draw();
+$('home').hidden=true;$('panel').hidden=false;say('');draw();try{if(gradesMode==='group')pushGrades(true)}catch(e){}
 setTimeout(()=>{try{const m=today().slice(0,7);const need=Object.values(kids).filter(x=>x.rankM!==m||x.champM!==m);
 if(need.length){need.forEach((x,i)=>setTimeout(()=>{try{save(x)}catch(e){}},i*120))}}catch(e){}},1200);
 db.collection('inbox').onSnapshot(q=>{const box=$('inbox');box.replaceChildren();try{const mc=$('msgCount');if(mc)mc.textContent=q.docs.length}catch(e){}if(!q.docs.length)box.textContent='مفيش رسايل';
