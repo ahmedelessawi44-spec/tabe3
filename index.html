@@ -112,6 +112,10 @@ body.tmode #swBack{display:block}
 .certrow-empty{opacity:.7;font-size:13px;padding:9px 6px}
 .certrow-quiet{opacity:.7;cursor:default}
 .certrow-quiet .certrow-nm{font-weight:bold}
+.certrow-hint{font-size:11px;font-weight:bold;color:#bf9a56;margin-top:2px}
+.chev{display:inline-block;font-size:12px;line-height:1;opacity:.72;transition:transform .18s;flex:none}
+summary .chev{margin-inline-start:6px;vertical-align:middle}
+.chevhint{font-size:11px;font-weight:bold;color:#bf9a56;margin-inline-start:6px;white-space:nowrap}
 .grp-row.me{background:rgba(20,108,67,.12);border-radius:8px;font-weight:bold}
 .grp-nm{min-width:0;overflow-wrap:anywhere;font-weight:bold}
 .grp-ex{font-size:11px;opacity:.65;font-weight:normal;margin-top:1px}
@@ -283,7 +287,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01y';
+const APP_V='2027-01-01z';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -1164,24 +1168,30 @@ if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
 }catch(e){}};
 const CERT_TTL=2*24*60*60*1000;
 function certFresh(ts){const t=Number(ts)||0;if(!t)return false;const age=Date.now()-t;return age>=-3600000&&age<=CERT_TTL}
-function certRow(card,label,sub,kk,examName,mk){
+function certRow(card,label,sub,kk,examName,mk,hintLbl){
 const row=el('div','',card,'certrow');
 const btn=el('button','',row,'certrowbtn');
 btn.setAttribute('aria-label','افتح شهادة '+label);
 const tx=el('div','',btn,'certrow-nm');
 el('div',label,tx);
 if(sub)el('div',sub,tx,'certrow-sub');
+const _hl=el('div',hintLbl||'اضغط للفتح',tx,'certrow-hint');
+const cv=el('span','▾',btn,'chev');
 el('span','🎖',btn,'certrow-ic');
 const wrap=el('div','',row,'certrow-wrap');wrap.hidden=true;
+const paint=()=>{const open=!wrap.hidden;cv.style.transform=open?'rotate(180deg)':'rotate(0deg)';_hl.style.display=open?'none':''};
+try{new MutationObserver(paint).observe(wrap,{attributes:true,attributeFilter:['hidden']})}catch(e){}
 btn.onclick=()=>{
 const wasOpen=!wrap.hidden;
 try{card.querySelectorAll('.certrow-wrap').forEach(x=>{x.hidden=true})}catch(e){}
-if(wasOpen)return;
+if(wasOpen){paint();return}
 wrap.replaceChildren();
 try{examCertCard(wrap,kk,examName,mk)}catch(e){}
-wrap.hidden=false;
+wrap.hidden=false;paint();
 try{wrap.scrollIntoView({block:'nearest'})}catch(e){}
-}}
+};
+paint();
+}
 function quietRow(card,label,sub){
 const row=el('div','',card,'certrow');
 const box=el('div','',row,'certrowbtn certrow-quiet');
@@ -1197,8 +1207,10 @@ el('div','🎖 شهادات ابنك',c,'ch');
 if(!items.length){el('div','مفيش شهادات',c,'certrow-empty');return}
 el('div','امتحانات آخر يومين — اضغط على أي شهادة تفتحها كاملة',c,'sec');
 items.sort((a,b)=>((b.mk&&b.mk.gap<=2)?1:0)-((a.mk&&a.mk.gap<=2)?1:0));
-items.forEach(it=>{if(it.mk&&it.mk.gap<=2)certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk);
-else quietRow(c,it.ex||'امتحان','مفيش شهادة'+(it.mark?' — '+it.mark:''))})}
+items.forEach(it=>{
+if(it.mk&&it.mk.gap<=0)certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk);
+else if(it.mk&&it.mk.gap<=2)certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk,'اعرض الشهادة');
+else quietRow(c,it.ex||'امتحان','ابنك ناقص كتير مش هياخد شهادة')})}
 function certsCardForGroup(k,r){
 if(gradesMode!=='group')return;
 const g=grpKey(k),rows=gradesData&&gradesData.g&&gradesData.g[g];
@@ -1209,8 +1221,10 @@ const c=el('div','',r,'c sec-gold');
 el('div','🎖 شهادات طلاب المجموعة',c,'ch');
 el('div','امتحانات آخر يومين لطلاب «'+(g||'من غير مجموعة')+'» — اضغط على أي شهادة تفتحها كاملة',c,'sec');
 items.sort((a,b)=>(((b.mk&&b.mk.gap<=2)?1:0)-((a.mk&&a.mk.gap<=2)?1:0))||((b.mk?b.mk.got/b.mk.max:-1)-(a.mk?a.mk.got/a.mk.max:-1))||String(a.name).localeCompare(String(b.name),'ar'));
-items.forEach(it=>{if(it.mk&&it.mk.gap<=2)certRow(c,String(it.name||''),(it.ex?it.ex+' — ':'')+(it.mark||''),{name:it.name,group:g},it.ex,it.mk);
-else quietRow(c,String(it.name||''),'مفيش شهادة'+(it.ex?' — '+it.ex:'')+(it.mark?' — '+it.mark:''))})}
+items.forEach(it=>{const _nm=String(it.name||''),_sub=(it.ex?it.ex+' — ':'')+(it.mark||'');
+if(it.mk&&it.mk.gap<=0)certRow(c,_nm,_sub,{name:it.name,group:g},it.ex,it.mk);
+else if(it.mk&&it.mk.gap<=2)certRow(c,_nm,_sub,{name:it.name,group:g},it.ex,it.mk,'اعرض الشهادة');
+else quietRow(c,_nm,'الطالب ناقص كتير مش هياخد شهادة')})}
 const RANK=[['بيانات الطالب',0],['الامتحانات',10],['درجات المجموعة كلها',15],['ترتيب المجموعة',16],['بطل المجموعة',17],['جائزة البطل',18],['شهادات ابنك',20],['شهادة الشهر',25],['شهادات طلاب المجموعة',30],['التزام ومستوى الطالب',40],['التقييم من 100',45],['مستوى ابنك',50],['الحصة الجاية',60],['مواعيد حصص',65],['سجل الشهور',90],['حصص الشهر يوم بيوم',100],['الشهور اللي فاتت',110],['الرسائل',120]];
 function secTitle(c){try{const h=c.querySelector&&c.querySelector('.ch');if(!h)return '';return String(h.textContent||'').replace(/^[^\p{L}\p{N}]+/u,'').trim()}catch(e){return ''}}
 function secRank(c){const t=secTitle(c);if(!t)return 999;for(let i=0;i<RANK.length;i++){if(t.indexOf(RANK[i][0])===0||t.indexOf(RANK[i][0])>=0)return RANK[i][1]}return 900}
@@ -1229,7 +1243,14 @@ const kids=[...r.children].map((c,i)=>({c,i,k:secRank(c)}));
 kids.sort((a,b)=>a.k-b.k||a.i-b.i).forEach(o=>r.appendChild(o.c));
 }catch(e){}
 }
-function report(k,r){try{_reportBody(k,r)}catch(e){}try{tidyReport(r)}catch(e){}}
+function decorCollapse(r){try{[...r.querySelectorAll('details')].forEach(d=>{
+const sm=d.querySelector('summary');if(!sm||sm.querySelector('.chev'))return;
+const cv=el('span','▾',sm,'chev');
+const hn=el('span','اضغط للفتح',sm,'chevhint');
+const paint=()=>{const open=!!d.open;cv.style.transform=open?'rotate(180deg)':'rotate(0deg)';hn.style.display=open?'none':'inline'};
+d.addEventListener('toggle',paint);paint();
+})}catch(e){}}
+function report(k,r){try{_reportBody(k,r)}catch(e){}try{tidyReport(r)}catch(e){}try{decorCollapse(r)}catch(e){}}
 function _reportBody(k,r){
 try{window.__pstate={k:k,r:r}}catch(e){}
 const card=(title,cls)=>{const c=el('div','',r,'c '+(cls||'sec-navy'));if(title)el('div',title,c,'ch');return c};
@@ -1275,7 +1296,10 @@ const _scr=[...(k.scores||[])].sort((x,y)=>(String(y[2]||'').localeCompare(Strin
 if(_scr.length){_scr.forEach(([a,b,day,at],i)=>{const row=el('div','',nbox,'sec exrow c'+(i%6)+(i===0?' newx':''));const _hd=el('div','',row,'r');_hd.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';const _nm=el('span',a+' : '+b+(day?' — '+dn(day):''),_hd);_nm.style.cssText='flex:1 1 auto;min-width:0';if(isNewExam(at))el('span','🆕 جديد',_hd,'newb');else if(i===0)el('span','الأحدث',_hd,'ex-tag');const m=examMark(b);if(m){const fill=el('i','',el('div','',row,'bar'));fill.style.width=Math.min(100,m.got*100/m.max)+'%';if(m.gap<=2){if(i>0)el('span','🏅 شهادة تقدير',row,'certbadge')}}});
 const _l0=_scr[0]||[];const _lm=examMark(_l0[1]);
 const _lat=(Number(_l0[3])||0)||(_l0[2]?new Date(_l0[2]+'T12:00').getTime():0);
-if(_lm&&_lm.gap<=2&&certFresh(_lat))certRow(EXC,String(_l0[0]||'شهادة تقدير'),String(_l0[1]||'')+' — اضغط تفتح الشهادة كاملة',k,_l0[0],_lm)}else el('div','مفيش درجات نظرية لسه',nbox,'sec');
+if(_lm&&certFresh(_lat)){
+if(_lm.gap<=0)certRow(EXC,String(_l0[0]||'شهادة تقدير'),String(_l0[1]||''),k,_l0[0],_lm);
+else if(_lm.gap<=2)certRow(EXC,String(_l0[0]||'شهادة تقدير'),String(_l0[1]||''),k,_l0[0],_lm,'اعرض الشهادة');
+else quietRow(EXC,String(_l0[0]||'امتحان'),'ابنك ناقص كتير مش هياخد شهادة')}}else el('div','مفيش درجات نظرية لسه',nbox,'sec');
 el('b','إلكتروني',EXC);
 const ebox=el('div','',EXC);
 const gq=(f,v)=>db.collection('grades').where(f,'==',v).get().catch(()=>({docs:[]}));
