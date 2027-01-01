@@ -193,7 +193,6 @@ summary .chev{margin-inline-start:6px;vertical-align:middle}
 
 </details>
 <details class="c" id="gvis"><summary>👁 مين يشوف الدرجات</summary><div id="gvisBody"></div></details>
-<details class="c" id="certvis"><summary>🎖 شهادات الامتحانات</summary><div id="certvisBody"></div></details>
 <details class="c" id="msgs"><summary>📨 رسايل أولياء الأمور (<span id="msgCount">0</span>)</summary><div id="inbox">مفيش رسايل</div></details>
 <div id="filter"></div>
 <div id="undoBar" hidden></div>
@@ -301,7 +300,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=2*24*60*60*1000;
-const APP_V='2027-01-01af';
+const APP_V='2027-01-01ag';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -456,7 +455,7 @@ apply(v===null?true:v==='1');
 }catch(e){}}
 function decorPanel(){
 try{
-['tools','gvis','certvis','msgs','filter','list'].forEach(id=>{
+['tools','gvis','msgs','filter','list'].forEach(id=>{
 const root=document.getElementById(id);if(!root)return;
 if(root.tagName==='DETAILS')wireDetailsCard(root,'t3cc_'+id);
 [...root.querySelectorAll('.c')].forEach(c=>{
@@ -468,7 +467,7 @@ if(c.tagName==='DETAILS')wireDetailsCard(c,key);else wireCard(c,key);
 function draw(){
 const f=$('filter'),L=$('list'),all=Object.values(kids),gn=k=>k.group||'من غير مجموعة';
 const _sy=window.scrollY||0;
-try{renderGVis()}catch(e){}try{renderCertVis()}catch(e){}
+try{renderGVis()}catch(e){}
 requestAnimationFrame(()=>{try{if(window.__navTop){window.__navTop=false;window.scrollTo(0,0)}else{window.scrollTo(0,_sy)}}catch(e){}try{decorPanel()}catch(e){}});
 if(!picked)sel=today();else sel=picked;
 if(document.activeElement!==$('am')&&!$('am').dataset.typed)$('am').value=allMsg();
@@ -674,7 +673,7 @@ cbtn.onclick=()=>{try{
 const ck=kids[csel2.value];if(!ck)return say('اختار طالب');
 const cv2=certDraw(ck);const url2=cv2.toDataURL('image/png');
 cout.replaceChildren();
-const cw=el('div','',cout);cw.hidden=true;const ctg=el('button','اعرض الشهادة',cout);ctg.style.cssText='margin-top:8px;background:#5b6b85';ctg.onclick=()=>{cw.hidden=!cw.hidden;ctg.textContent=cw.hidden?'اعرض الشهادة':'اخفي الشهادة'};
+const cw=el('div','',cout);cw.hidden=true;const ctg=el('button','اضغط هنا لعرض الشهادة',cout);ctg.style.cssText='margin-top:8px;background:#5b6b85';ctg.onclick=()=>{cw.hidden=!cw.hidden;ctg.textContent=cw.hidden?'اضغط هنا لعرض الشهادة':'اخفي الشهادة'};
 const im2=el('img','',cw);im2.src=url2;im2.dataset.certimg=ck.code;im2.style.cssText='width:100%;border-radius:12px;margin-top:10px';
 const sh2=el('button','شاركها على واتساب',cw);sh2.style.cssText='margin-top:10px;background:#146c43';
 sh2.onclick=async()=>{try{const cv2b=certDraw(ck);const blob=await new Promise(r=>cv2b.toBlob(r,'image/png'));const fl=new File([blob],'شهادة-'+ck.name+'.png',{type:'image/png'});
@@ -1168,7 +1167,7 @@ catch(e){say('المشاركة ما تمتش — جرّب «حفظ الشهاد�
 }catch(e){}
 return c}
 /* ---- group grades visibility ---- */
-let gradesMode='own',gradesData=null,gradesAt=0,gT=null,whoMode='own',champPrizes={},openMsgs=new Set(),certOn=true;
+let gradesMode='own',gradesData=null,gradesAt=0,gT=null,whoMode='own',champPrizes={},openMsgs=new Set();
 const grpKey=k=>k.group||'';
 function latestExam(k){const a=[...(k.scores||[])].sort((x,y)=>(String(y[2]||'').localeCompare(String(x[2]||''))||((Number(y[3])||0)-(Number(x[3])||0))));return a[0]||null}
 function gradesPayload(){
@@ -1192,18 +1191,6 @@ pushGrades(true);
 try{say(gradesMode==='group'?'اتنفذ على طول — أولياء الأمور هيشوفوا درجات المجموعة':'اتنفذ على طول — كل ولي أمر هيشوف درجات ابنه بس')}catch(e){}
 try{renderGVis()}catch(e){}
 try{const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}}catch(e){}}
-function renderCertVis(){const b=$('certvisBody');if(!b)return;b.replaceChildren();
-const mk=(v,ic,t)=>{const x=el('button',ic+' '+t+(certOn===v?' ✓':''),b);
-x.style.cssText='width:100%;margin:6px 0;text-align:right;font-weight:bold;'+(certOn===v?'background:#1c8b80;color:#fff;border-color:#1c8b80':'background:var(--card);color:var(--ink);border:1px solid var(--line)');
-x.setAttribute('aria-pressed',certOn===v?'true':'false');x.dataset.cert=String(v);x.onclick=()=>{if(certOn!==v)setCertOn(v)};return x};
-mk(true,'👁','الشهادات ظاهرة');
-mk(false,'🙈','الشهادات متخفية');
-el('div','الحالي: '+(certOn?'الشهادات ظاهرة لأولياء الأمور':'الشهادات متخفية عن أولياء الأمور'),b,'sec');
-el('div','الشهادات المحفوظة بتفضل زي ما هي — بترجع تظهر أول ما تشغّلها',b,'sec')}
-function setCertOn(v){certOn=!!v;try{db.doc('cfg/app').set({certOn:certOn},{merge:true}).catch(()=>{})}catch(e){}
-try{renderCertVis()}catch(e){}
-const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
-try{say(certOn?'الشهادات ظاهرة لأولياء الأمور':'الشهادات متخفية عن أولياء الأمور')}catch(e){}}
 function renderGVis(){
 const b=$('gvisBody');if(!b)return;b.replaceChildren();
 const mk=(v,ic,t)=>{const x=el('button',ic+' '+t+(gradesMode===v?' ✓':''),b);
@@ -1238,7 +1225,6 @@ el('div','بيتحدّث أوتوماتيك كل ما المدرس يرصد در
 window.__gradesTick=async function(){try{
 const d=await db.doc('cfg/app').get();const v=(d&&d.exists&&d.data())||{};
 if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;
-if(v.certOn!==undefined&&!!v.certOn!==certOn){certOn=!!v.certOn;try{renderCertVis()}catch(e){};const _s0=window.__pstate;if(_s0&&_s0.k&&_s0.r){_s0.r.replaceChildren();report(_s0.k,_s0.r)}}
 const m2=(v.gradesMode==='group')?'group':'own',at2=Number(v.gradesAt)||0;
 if(at2<gradesAt)return;
 if(m2===gradesMode&&at2===gradesAt)return;
@@ -1286,13 +1272,12 @@ function certsCardForChild(k,r){
 const items=[...(k.scores||[])].map(x=>({ex:x[0],mark:x[1],mk:examMark(x[1]),at:(Number(x[3])||0)||(x[2]?new Date(x[2]+'T12:00').getTime():0)})).filter(x=>certFresh(x.at));
 const c=el('div','',r,'c sec-gold');
 el('div','🎖 شهادات الامتحانات',c,'ch');
-if(!certOn){el('div','الشهادات متخفية دلوقتي',c,'certrow-empty');return}
 if(!items.length){el('div','مفيش شهادات',c,'certrow-empty');return}
 el('div','شهادات امتحانات آخر يومين — اضغط على أي شهادة تفتحها كاملة',c,'sec');
 items.sort((a,b)=>((b.mk&&b.mk.gap<=2)?1:0)-((a.mk&&a.mk.gap<=2)?1:0));
 items.forEach(it=>{
 if(it.mk&&it.mk.gap<=0)certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk);
-else if(it.mk&&it.mk.gap<=2)certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk,'اعرض الشهادة');
+else if(it.mk&&it.mk.gap<=2)certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk,'اضغط هنا لعرض الشهادة');
 else quietRow(c,it.ex||'امتحان','ابنك ناقص كتير مش هياخد شهادة')})}
 function certsCardForGroup(k,r){
 if(gradesMode!=='group')return;
@@ -1303,11 +1288,10 @@ if(!items.length)return;
 const c=el('div','',r,'c sec-gold');
 el('div','🎖 شهادات امتحانات المجموعة',c,'ch');
 el('div','امتحانات آخر يومين لطلاب «'+(g||'من غير مجموعة')+'» — اضغط على أي شهادة تفتحها كاملة',c,'sec');
-if(!certOn){el('div','الشهادات متخفية دلوقتي',c,'certrow-empty');return}
 items.sort((a,b)=>(((b.mk&&b.mk.gap<=2)?1:0)-((a.mk&&a.mk.gap<=2)?1:0))||((b.mk?b.mk.got/b.mk.max:-1)-(a.mk?a.mk.got/a.mk.max:-1))||String(a.name).localeCompare(String(b.name),'ar'));
 items.forEach(it=>{const _nm=String(it.name||''),_sub=(it.ex?it.ex+' — ':'')+(it.mark||'');
 if(it.mk&&it.mk.gap<=0)certRow(c,_nm,_sub,{name:it.name,group:g},it.ex,it.mk);
-else if(it.mk&&it.mk.gap<=2)certRow(c,_nm,_sub,{name:it.name,group:g},it.ex,it.mk,'اعرض الشهادة');
+else if(it.mk&&it.mk.gap<=2)certRow(c,_nm,_sub,{name:it.name,group:g},it.ex,it.mk,'اضغط هنا لعرض الشهادة');
 else quietRow(c,_nm,'الطالب ناقص كتير مش هياخد شهادة')})}
 const RANK=[['شهادات الامتحانات',20],['شهادات امتحانات المجموعة',30],['بيانات الطالب',0],['الامتحانات',10],['درجات المجموعة كلها',15],['ترتيب المجموعة',16],['بطل المجموعة',17],['جائزة البطل',18],['شهادات المستوى',25],['التزام ومستوى الطالب',40],['التقييم من 100',45],['مستوى ابنك',50],['الحصة الجاية',60],['مواعيد حصص',65],['سجل الشهور',90],['حصص الشهر يوم بيوم',100],['الشهور اللي فاتت',110],['الرسائل',120]];
 function secTitle(c){try{const h=c.querySelector&&c.querySelector('.ch');if(!h)return '';return String(h.textContent||'').replace(/^[^\p{L}\p{N}]+/u,'').trim()}catch(e){return ''}}
@@ -1354,19 +1338,18 @@ else{const mn=chs.find(r=>r[0]===(k.group||''));if(mn)el('div',mn[1]+' — '+mn[
 try{const _zp=String(champPrizes[pzKey(k.group||'')]||'').trim();if(_zp){const _pzl=el('div','🎁 الجائزة: '+_zp,cc,'msg');_pzl.style.cssText='margin-top:8px;font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:7px 9px'}}catch(e){}}
 const certCard=card('🏅 شهادات المستوى','sec-gold');
 el('div','شهادة مستوى ابنك الشهرية — بتنزل لأول مركزين في المجموعة',certCard,'sec');
-if(!certOn)el('div','الشهادات متخفية دلوقتي',certCard,'certrow-empty');
 const myRi=(k.rankM===today().slice(0,7)&&(k.rank||[]).length)?(k.rank||[]).findIndex(z=>z[0]===k.name):-1;
 const hasCert=(myRi===0||myRi===1);
-if(certOn&&!hasCert){const enc=el('div','شد على ابنك علشان ياخد الشهادة الشهر الجاي',certCard,'sec');enc.style.cssText='font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:8px;margin-top:6px';
+if(!hasCert){const enc=el('div','شد على ابنك علشان ياخد الشهادة الشهر الجاي',certCard,'sec');enc.style.cssText='font-weight:bold;background:rgba(191,154,86,.18);border-radius:8px;padding:8px;margin-top:6px';
 el('div','الشهادة بتنزل لأول مركزين في المجموعة كل شهر',certCard,'sec')}
-if(certOn&&hasCert){
+if(hasCert){
 el('div','شهادة جاهزة فيها اسم ابنك ونسبته وترتيبه — يقدر يحفظها ويبعتها',certCard,'sec');
 const certOut=el('div','',certCard);
 try{
 const cv=certDraw(k);
 const url=cv.toDataURL('image/png');
 const certWrap=el('div','',certOut);const certTg=el('button','اخفي الشهادة',certOut);certTg.style.cssText='margin-top:8px;background:#5b6b85';
-certTg.onclick=()=>{certWrap.hidden=!certWrap.hidden;certTg.textContent=certWrap.hidden?'اعرض الشهادة':'اخفي الشهادة'};
+certTg.onclick=()=>{certWrap.hidden=!certWrap.hidden;certTg.textContent=certWrap.hidden?'اضغط هنا لعرض الشهادة':'اخفي الشهادة'};
 const im=el('img','',certWrap);im.src=url;im.dataset.certimg=k.code;im.__k=k;im.style.cssText='width:100%;border-radius:12px;margin-top:10px';
 const sh=el('button','شاركها على واتساب',certWrap);sh.style.cssText='margin-top:10px;background:#146c43';
 sh.onclick=async()=>{try{const cvc=certDraw(k);const blob=await new Promise(r=>cvc.toBlob(r,'image/png'));const fl=new File([blob],'شهادة-'+k.name+'.png',{type:'image/png'});
@@ -1383,9 +1366,9 @@ const _scr=[...(k.scores||[])].sort((x,y)=>(String(y[2]||'').localeCompare(Strin
 if(_scr.length){_scr.forEach(([a,b,day,at],i)=>{const row=el('div','',nbox,'sec exrow c'+(i%6)+(i===0?' newx':''));const _hd=el('div','',row,'r');_hd.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';const _nm=el('span',a+' : '+b+(day?' — '+dn(day):''),_hd);_nm.style.cssText='flex:1 1 auto;min-width:0';if(isNewExam(at))el('span','🆕 جديد',_hd,'newb');else if(i===0)el('span','الأحدث',_hd,'ex-tag');const m=examMark(b);if(m){const fill=el('i','',el('div','',row,'bar'));fill.style.width=Math.min(100,m.got*100/m.max)+'%';if(m.gap<=2){if(i>0)el('span','🏅 شهادة تقدير',row,'certbadge')}}});
 const _l0=_scr[0]||[];const _lm=examMark(_l0[1]);
 const _lat=(Number(_l0[3])||0)||(_l0[2]?new Date(_l0[2]+'T12:00').getTime():0);
-if(_lm&&certFresh(_lat)&&certOn){
+if(_lm&&certFresh(_lat)){
 if(_lm.gap<=0)certRow(EXC,String(_l0[0]||'شهادة تقدير'),String(_l0[1]||''),k,_l0[0],_lm);
-else if(_lm.gap<=2)certRow(EXC,String(_l0[0]||'شهادة تقدير'),String(_l0[1]||''),k,_l0[0],_lm,'اعرض الشهادة');
+else if(_lm.gap<=2)certRow(EXC,String(_l0[0]||'شهادة تقدير'),String(_l0[1]||''),k,_l0[0],_lm,'اضغط هنا لعرض الشهادة');
 else quietRow(EXC,String(_l0[0]||'امتحان'),'ابنك ناقص كتير مش هياخد شهادة')}}else el('div','مفيش درجات نظرية لسه',nbox,'sec');
 el('b','إلكتروني',EXC);
 const ebox=el('div','',EXC);
@@ -1596,7 +1579,7 @@ if(_cv.champ)champMode=_cv.champ;
 if(_cv.certPhoto!==undefined)certPhotoMode=_cv.certPhoto;
 if(_cv.whoMode)whoMode=(_cv.whoMode==='all')?'all':'own';
 if(_cv.prizes&&typeof _cv.prizes==='object')champPrizes=_cv.prizes;
-if(_cv.certOn!==undefined)certOn=!!_cv.certOn}catch(e){}
+}catch(e){}
 $('home').hidden=true;$('panel').hidden=false;say('');draw();try{if(gradesMode==='group')pushGrades(true)}catch(e){}
 setTimeout(()=>{try{const m=today().slice(0,7);const need=Object.values(kids).filter(x=>x.rankM!==m||x.champM!==m);
 if(need.length){need.forEach((x,i)=>setTimeout(()=>{try{save(x)}catch(e){}},i*120))}}catch(e){}},1200);
@@ -1672,7 +1655,7 @@ setTimeout(()=>{try{window.__checkUpd()}catch(e){}},4000);
 setInterval(()=>{try{window.__checkUpd()}catch(e){}try{window.__gradesTick()}catch(e){}},30000);
 try{document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{window.__checkUpd()}catch(e){}try{window.__gradesTick()}catch(e){}}})}catch(e){}
 db.doc('cfg/app').get().then(d=>{const v=(d&&d.exists&&d.data())||{};if(v.champ)champMode=v.champ;if(v.certPhoto!==undefined)certPhotoMode=v.certPhoto;
-if(v.gradesMode)gradesMode=(v.gradesMode==='group')?'group':'own';if(v.whoMode)whoMode=(v.whoMode==='all')?'all':'own';if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;if(v.certOn!==undefined)certOn=!!v.certOn;if(v.gradesAt)gradesAt=Number(v.gradesAt)||0;if(v.grades)gradesData=v.grades;
+if(v.gradesMode)gradesMode=(v.gradesMode==='group')?'group':'own';if(v.whoMode)whoMode=(v.whoMode==='all')?'all':'own';if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;if(v.gradesAt)gradesAt=Number(v.gradesAt)||0;if(v.grades)gradesData=v.grades;
 try{renderGVis()}catch(e){}
 const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
 if(typeof draw==='function'&&!$('panel').hidden)draw()}).catch(()=>{});
