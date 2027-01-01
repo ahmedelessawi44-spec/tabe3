@@ -205,7 +205,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01l';
+const APP_V='2027-01-01m';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -541,6 +541,96 @@ const li=field('lesson','درس اليوم'),hi=field('hwt','واجب اليوم
 li.onchange=hi.onchange=()=>{const day=sel,v={lesson:li.value.trim(),hwt:hi.value.trim()};mine.forEach(k=>{k.log=k.log||{};const x=k.log[day]=k.log[day]||{};Object.entries(v).forEach(([a,b])=>{if(b)x[a]=b;else delete x[a]});if(!Object.keys(x).length)delete k.log[day];save(k)})};
 const gr=el('details','',f,'c');el('summary','🏆 سجّل امتحان للمجموعة كلها',gr);
 const ex=el('input','',gr);ex.placeholder='اسم الامتحان';const mx=el('input','',gr);mx.placeholder='الدرجة النهائية (مثال: 20)';mx.inputMode='decimal';
+/* ---- paste-import: الصق درجات الورقة مرة واحدة ---- */
+const arK=t=>String(t==null?'':t)
+.replace(/[\u0610-\u061A\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g,'')
+.replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776))
+.replace(/[^\w\u0621-\u064A]+/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+const arKey=s=>arK(s).replace(/^ال/,'');
+const arKey2=s=>arKey(s).replace(/ /g,'');
+const arTok=s=>arK(s).split(' ').filter(Boolean).map(w=>w.replace(/^ال/,'')).filter(Boolean);
+const pBox=el('div','',gr,'sec');
+el('b','📋 الصق الدرجات كلها مرة واحدة',pBox).style.cssText='display:block';
+el('div','كل طالب في سطر — الاسم كامل أو جزء منه',pBox).style.cssText='font-size:12px;opacity:.75';
+const pTa=el('textarea','',pBox);pTa.rows=5;
+pTa.style.cssText='max-height:320px';
+const pGrow=()=>{pTa.style.height='auto';pTa.style.height=Math.min(pTa.scrollHeight+4,320)+'px';pTa.style.overflowY='auto'};
+pTa.oninput=pGrow;
+pTa.placeholder='محمد أحمد 15\nأحمد علي - 12\nسارة: 18\n15 اسم الطالب\nأو أرقام بس بالترتيب';
+pTa.setAttribute('aria-label','لصق درجات الامتحان');
+const pBtn=el('button','وزّع الدرجات على الطلاب',pBox,'soft');
+const pRep=el('div','',gr);pRep.hidden=true;
+pRep.style.cssText='white-space:pre-wrap;font-size:13px;line-height:1.7;border:1px dashed var(--line);border-radius:8px;padding:8px;margin:6px 0';
+pBtn.onclick=()=>{
+const show=t=>{pRep.hidden=false;pRep.textContent=t};const raw=String(pTa.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+if(!raw.length)return show('الصق الدرجات الأول');
+const nm2=s2=>s2.replace(',','.');
+const parseL=s2=>{
+s2=s2.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776))
+.replace(/^[\s\-–—:،,.]+/,'').replace(/[\s\-–—:،,.;]+$/,'').trim();
+if(/^\d+(?:[.,]\d+)?$/.test(s2))return{type:'bare',mark:nm2(s2)};
+let m=s2.match(/^(.+?)\s*[-–—:،,.|\t]+\s*(\d+(?:[.,]\d+)?)(?:\s*(?:\/|من)\s*\d+)?$/);
+if(m)return{type:'named',name:m[1].trim(),mark:nm2(m[2])};
+m=s2.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)(?:\s*(?:\/|من)\s*\d+)?$/);
+if(m)return{type:'named',name:m[1].trim(),mark:nm2(m[2])};
+m=s2.match(/^([^\d]+?)\s*(\d+(?:[.,]\d+)?)(?:\s*(?:\/|من)\s*\d+)?$/);
+if(m)return{type:'named',name:m[1].trim(),mark:nm2(m[2])};
+m=s2.match(/^(\d+(?:[.,]\d+)?)(?:\s*(?:\/|من)\s*\d+)?\s*[-–—:،,.\s]\s*(.+)$/);
+if(m)return{type:'named',name:m[2].trim(),mark:nm2(m[1])};
+return{type:'bad',raw:s2}};
+const candOf=nm=>{
+const f=arTok(nm);if(!f.length)return[];
+const A=[],B=[],C=[];
+marks.forEach(([k],i)=>{
+const st=arTok(k.name);if(!st.length)return;
+if(arKey(k.name)===arKey(nm)||arKey2(k.name)===arKey2(nm))return A.push(i);
+let ok=false;
+for(let p2=0;p2+f.length<=st.length&&!ok;p2++)ok=f.every((w,j)=>{const q=st[p2+j];return q&&(q.startsWith(w)||w.startsWith(q))});
+if(ok)return B.push(i);
+const used=new Set();let ok2=true;
+f.forEach(w=>{if(!ok2)return;const j=st.findIndex((q,z)=>!used.has(z)&&(q.startsWith(w)||w.startsWith(q)));if(j<0)ok2=false;else used.add(j)});
+if(ok2)C.push(i)});
+return A.length?A:B.length?B:C};
+const ln=raw.map((t,i)=>Object.assign({n:i+1,raw:t},parseL(t)));
+const named=ln.filter(x=>x.type==='named'),bare=ln.filter(x=>x.type==='bare'),bad=ln.filter(x=>x.type==='bad');
+const hit=new Map(),nf=[],amb=[];
+named.forEach(p2=>{
+const cand=candOf(p2.name);
+if(!cand.length)return nf.push(p2);
+if(cand.length>1)return amb.push({p:p2,c:cand.map(i=>marks[i][0].name)});
+const i=cand[0];
+const exact=arKey(marks[i][0].name)===arKey(p2.name)||arKey2(marks[i][0].name)===arKey2(p2.name);
+hit.set(i,[...(hit.get(i)||[]),Object.assign({},p2,{partial:!exact})])});
+const free=[...marks.keys()].filter(i=>!hit.has(i));
+const bareHit=[],bareOver=[];
+bare.forEach((p2,j)=>{const i=free[j];if(i==null)return bareOver.push(p2);bareHit.push({i,p:p2})});
+const put=[];
+hit.forEach((arr,i)=>{if(arr.length===1)put.push({i,p:arr[0]})});
+bareHit.forEach(x=>put.push({i:x.i,p:x.p}));
+put.forEach(o=>{marks[o.i][1].value=o.p.mark});
+put.sort((a,b)=>a.i-b.i);
+const a2=ex.value.trim(),mxv=mx.value.trim();
+if(a2&&mxv&&put.length){try{ex.dispatchEvent(new Event('change'))}catch(e){}}
+const L=[];
+L.push('اتحدد '+put.length+' من '+ln.length+' سطر.');
+if(bare.length&&!named.length)L.push('كل السطور أرقام من غير أسماء — حطيتهم بالترتيب اللي في القايمة.');
+if(put.length)L.push('✔️ '+put.map(o=>marks[o.i][0].name+' = '+o.p.mark).join(' · '));
+const part=put.filter(o=>o.p.partial);
+if(part.length)L.push('🔍 بالاسم الجزئي: '+part.map(o=>'«'+o.p.name+'» = '+marks[o.i][0].name).join(' · '));
+if(bare.length&&named.length)L.push('🔢 الأرقام اللي لوحدها راحت لأول طالب فاضي بالترتيب.');
+nf.forEach(p2=>L.push('❓ مش لاقي «'+p2.name+'» (سطر '+p2.n+') — ماحطتش حاجة'));
+amb.forEach(o=>L.push('⚠️ «'+o.p.name+'» ينفع يكون: '+o.c.join(' أو ')+' (سطر '+o.p.n+') — ماحطتش حاجة، حدد بنفسك'));
+hit.forEach((arr,i)=>{if(arr.length>1)L.push('⚠️ '+marks[i][0].name+' اتكرر في سطر '+arr.map(p2=>p2.n).join(' و ')+' — ماحطتش حاجة، شوف الدرجة الصح')});
+bareOver.forEach(p2=>L.push('❓ الرقم '+p2.mark+' (سطر '+p2.n+') زيادة عن عدد الطلاب — ماحطتش حاجة'));
+bad.forEach(p2=>L.push('❓ مش فاهم السطر '+p2.n+' «'+p2.raw+'» — ماحطتش حاجة'));
+if(mxv)put.forEach(o=>{if(isFinite(+o.p.mark)&&+o.p.mark>+mxv)L.push('⚠️ '+marks[o.i][0].name+' = '+o.p.mark+' أكبر من الدرجة النهائية '+mxv+' — راجعها')});
+if(!(a2&&mxv))L.push('❗ الدرجات في الخانات بس مش متحفظة — اكتب اسم الامتحان والدرجة النهائية فوق.');
+else if(put.length)L.push('اتحفظت على الامتحان: '+a2);
+pGrow();
+show(L.join('\n'));
+if(put.length)say('اتحطت درجات '+put.length+' طالب — راجع القايمة')};
+
 const marks=mine.map(k=>{const row=el('div','',gr,'r');el('span',k.name,row).style.flex='1';const t=el('input','',row);t.inputMode='decimal';t.style.width='6em';t.setAttribute('aria-label','درجة '+k.name);return[k,t]});
 let last='';const saveMarks=list=>{const day=sel,a=ex.value.trim(),m=mx.value.trim();if(!a||!m)return say('اكتب اسم الامتحان والدرجة النهائية علشان الدرجات تتحفظ');list.filter(([,t])=>t.value.trim()).forEach(([k,t])=>{k.scores=[...(k.scores||[]).filter(x=>x[0]!==a),[a,t.value.trim()+' من '+m,day]];autoRes(k,a,t.value.trim()+' من '+m,last);save(k)})};
 ex.onchange=mx.onchange=()=>{saveMarks(marks);if(ex.value.trim()&&mx.value.trim())last=ex.value.trim()};
