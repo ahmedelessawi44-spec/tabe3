@@ -114,8 +114,18 @@ body.tmode #swBack{display:block}
 .certrow-quiet .certrow-nm{font-weight:bold}
 .certrow-hint{font-size:11px;font-weight:bold;color:#bf9a56;margin-top:2px}
 .chev{display:inline-block;font-size:12px;line-height:1;opacity:.72;transition:transform .18s;flex:none}
+.cardhd{display:block;cursor:pointer;user-select:none;-webkit-user-select:none;margin-bottom:2px}
+.cardhd .chev,.cardhd .chevhint{margin-inline-start:6px;vertical-align:middle}
 summary .chev{margin-inline-start:6px;vertical-align:middle}
-.chevhint{font-size:11px;font-weight:bold;color:#bf9a56;margin-inline-start:6px;white-space:nowrap}
+.chevhint{font-size:11px;font-weight:bold;margin-inline-start:6px;white-space:nowrap}
+.chev,.chevhint{color:#8a6d2f}
+:root[data-theme="dark"] .chev,:root[data-theme="dark"] .chevhint{color:#e3c68d}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .chev,:root:not([data-theme="light"]) .chevhint{color:#e3c68d}}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .sec-navy .chevhint{color:#fff}}
+:root .sec-navy .chev,:root .sec-navy .chevhint,:root .sec-green .chev,:root .sec-green .chevhint,:root .sec-gold .chev,:root .sec-gold .chevhint,:root .sec-purple .chev,:root .sec-purple .chevhint,:root .sec-teal .chev,:root .sec-teal .chevhint,:root .sec-orange .chev,:root .sec-orange .chevhint,
+:root .sc-navy .chev,:root .sc-navy .chevhint,:root .sc-teal .chev,:root .sc-teal .chevhint,:root .sc-gold .chev,:root .sc-gold .chevhint,:root .sc-purple .chev,:root .sc-purple .chevhint,:root .sc-red .chev,:root .sc-red .chevhint,:root .sc-grey .chev,:root .sc-grey .chevhint{color:#fff}
+:root .sec-navy .chevhint,:root .sec-green .chevhint,:root .sec-gold .chevhint,:root .sec-purple .chevhint,:root .sec-teal .chevhint,:root .sec-orange .chevhint,
+:root .sc-navy .chevhint,:root .sc-teal .chevhint,:root .sc-gold .chevhint,:root .sc-purple .chevhint,:root .sc-red .chevhint,:root .sc-grey .chevhint{background:rgba(0,0,0,.26);border-radius:999px;padding:1px 8px}
 .grp-row.me{background:rgba(20,108,67,.12);border-radius:8px;font-weight:bold}
 .grp-nm{min-width:0;overflow-wrap:anywhere;font-weight:bold}
 .grp-ex{font-size:11px;opacity:.65;font-weight:normal;margin-top:1px}
@@ -287,7 +297,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01aa';
+const APP_V='2027-01-01ac';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -408,11 +418,53 @@ inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commit()}else if(e.key=
 document.body.appendChild(box);
 show();
 }
+
+function _ckey(c){try{const h=c.querySelector(':scope > b')||c.querySelector(':scope > .ch')||c.querySelector(':scope > summary');const t=h?String(h.textContent||''):'';return t.replace(/\s+/g,'').replace(/[^\p{L}\p{N}]/gu,'').slice(0,40)||('c'+Math.random().toString(36).slice(2,7))}catch(e){return 'c'}}
+function _paintChev(node,cv,hn,open){try{cv.style.transform=open?'rotate(180deg)':'rotate(0deg)';hn.style.display=open?'none':'inline'}catch(e){}}
+function wireDetailsCard(d,key){
+try{
+const sm=d.querySelector(':scope > summary');if(!sm)return;
+let cv=sm.querySelector('.chev'),hn=sm.querySelector('.chevhint');
+if(!cv){cv=el('span','▾',sm,'chev');hn=el('span','اضغط للفتح',sm,'chevhint');
+d.addEventListener('toggle',()=>{_paintChev(d,cv,hn,!!d.open);try{localStorage.setItem(key,d.open?'1':'0')}catch(e){}})}
+let v=null;try{v=localStorage.getItem(key)}catch(e){}
+if(v!==null)d.open=(v==='1');
+_paintChev(d,cv,hn,!!d.open);
+}catch(e){}}
+function wireCard(card,key){
+try{
+if(!card||card.__wired)return;card.__wired=1;
+let head=[...card.children].find(x=>x.tagName==='B'||(x.classList&&x.classList.contains('ch')));
+if(!head){const tn=[...card.childNodes].find(n=>n.nodeType===3&&String(n.textContent||'').trim());
+if(tn){head=document.createElement('b');head.textContent=String(tn.textContent).trim();card.replaceChild(head,tn)}}
+if(!head)return;
+const body=document.createElement('div');
+[...card.children].forEach(ch=>{if(ch!==head)body.appendChild(ch)});
+card.appendChild(body);
+head.classList.add('cardhd');
+const cv=el('span','▾',head,'chev');
+const hn=el('span','اضغط للفتح',head,'chevhint');
+const apply=open=>{body.hidden=!open;_paintChev(head,cv,hn,open)};
+head.onclick=e=>{try{e.preventDefault();e.stopPropagation()}catch(x){};const open=body.hidden;apply(open);try{localStorage.setItem(key,open?'1':'0')}catch(x){}};
+let v=null;try{v=localStorage.getItem(key)}catch(e){}
+apply(v===null?true:v==='1');
+}catch(e){}}
+function decorPanel(){
+try{
+['tools','gvis','msgs','filter','list'].forEach(id=>{
+const root=document.getElementById(id);if(!root)return;
+if(root.tagName==='DETAILS')wireDetailsCard(root,'t3cc_'+id);
+[...root.querySelectorAll('.c')].forEach(c=>{
+const key='t3cc_'+(c.id||id+'_'+_ckey(c));
+if(c.tagName==='DETAILS')wireDetailsCard(c,key);else wireCard(c,key);
+});
+});
+}catch(e){}}
 function draw(){
 const f=$('filter'),L=$('list'),all=Object.values(kids),gn=k=>k.group||'من غير مجموعة';
 const _sy=window.scrollY||0;
 try{renderGVis()}catch(e){}
-requestAnimationFrame(()=>{try{if(window.__navTop){window.__navTop=false;window.scrollTo(0,0)}else{window.scrollTo(0,_sy)}}catch(e){}});
+requestAnimationFrame(()=>{try{if(window.__navTop){window.__navTop=false;window.scrollTo(0,0)}else{window.scrollTo(0,_sy)}}catch(e){}try{decorPanel()}catch(e){}});
 if(!picked)sel=today();else sel=picked;
 if(document.activeElement!==$('am')&&!$('am').dataset.typed)$('am').value=allMsg();
 f.replaceChildren();L.replaceChildren();
