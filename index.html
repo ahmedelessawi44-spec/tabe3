@@ -108,6 +108,7 @@ body.tmode #swBack{display:block}
 .certrow-sub{font-size:11px;opacity:.65;font-weight:normal;margin-top:2px}
 .certrow-ic{font-size:17px;flex:none;opacity:.85}
 .certrow-wrap{padding:0 4px 8px}
+.certrow-empty{opacity:.7;font-size:13px;padding:9px 6px}
 .certrow-quiet{opacity:.7;cursor:default}
 .certrow-quiet .certrow-nm{font-weight:bold}
 .grp-row.me{background:rgba(20,108,67,.12);border-radius:8px;font-weight:bold}
@@ -133,6 +134,21 @@ body.tmode #swBack{display:block}
 .exrow.newx.c4{border-top-color:#5b6b85;border-bottom-color:#5b6b85;border-left-color:#5b6b85}
 .exrow.newx.c5{border-top-color:#2e9e62;border-bottom-color:#2e9e62;border-left-color:#2e9e62}
 .ex-tag{display:inline-block;background:#0b2545;color:#fff;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:bold;white-space:nowrap;margin-right:6px;vertical-align:middle}
+#fastBox{position:fixed;inset:0;z-index:99998;background:#eef2f6;display:flex;flex-direction:column;padding:14px;overflow:auto}
+.fast-top{display:flex;align-items:center;gap:8px}
+.fast-count{flex:1;font-weight:bold;font-size:16px;text-align:center;color:#0b2545}
+.fast-x{width:auto;margin:0;padding:9px 14px;font-size:14px;background:#5b6b85;color:#fff;border:0;border-radius:9px}
+.fast-body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;text-align:center;padding:10px 0}
+.fast-name{font-size:27px;font-weight:bold;color:#0b2545;word-break:break-word;line-height:1.3}
+.fast-exam{font-size:14px;opacity:.75}
+.fast-in{font-size:42px;text-align:center;font-weight:bold;padding:12px;width:100%;border-radius:14px;border:2px solid #1c8b80;background:#fff;color:#0b2545}
+.fast-hint{font-size:12px;opacity:.65;line-height:1.6}
+.fast-bar{display:flex;gap:10px}
+.fast-prev,.fast-next{flex:1;margin:0;padding:13px}
+.fast-next{background:#1c8b80;border-color:#1c8b80;color:#fff}
+.fast-sum{text-align:center;margin:auto;display:flex;flex-direction:column;gap:14px;align-items:center;font-size:17px;font-weight:bold;color:#0b2545}
+.fast-sum .fast-big{font-size:26px}
+.fast-sum button{width:auto;padding:12px 30px;margin:0}
 </style>
 </head>
 <body>
@@ -256,7 +272,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01u';
+const APP_V='2027-01-01v';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -316,6 +332,67 @@ let cls='sc-navy';for(const key in SECC){if(em.indexOf(key.replace(/[\uFE0F\u200
 if(cls==='sc-navy'&&x.textContent.indexOf('📅')!==0){const pal=['sc-teal','sc-purple','sc-navy','sc-gold'];cls=pal[(window.__scI=(window.__scI||0)+1)%4];}
 x.classList.add(cls);});}
 function setUndo(label,fn){const ub=$('undoBar');if(!ub)return;ub.replaceChildren();const b2=el('button',label,ub);b2.onclick=()=>{ub.hidden=true;try{fn()}catch(e){}};ub.hidden=false}
+function fastEntry(list,examName,maxStr,day,done){
+if(!examName||!maxStr)return say('اكتب اسم الامتحان والدرجة النهائية الأول');
+if(!list||!list.length)return say('مفيش طلاب في المجموعة دي');
+const ar=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+const gotOf=k=>{const x=(k.scores||[]).find(y=>y[0]===examName);return x?String(x[1]).replace(/\s*من\s*[\d.]+$/,'').trim():''};
+const didSave=new Set(),didSkip=new Set();
+let i=0;
+const box=document.createElement('div');box.id='fastBox';
+const close=()=>{try{box.remove()}catch(e){};try{done&&done()}catch(e){}};
+const top=el('div','',box,'fast-top');
+const cnt=el('div','',top,'fast-count');
+const xb=el('button','✖ اقفل',top,'fast-x');xb.setAttribute('aria-label','اقفل الرصد السريع');
+const body=el('div','',box,'fast-body');
+const nm=el('div','',body,'fast-name');
+const exl=el('div','',body,'fast-exam');
+const inp=el('input','',body,'fast-in');inp.inputMode='decimal';inp.autocomplete='off';inp.setAttribute('aria-label','درجة الطالب');
+const hint=el('div','',body,'fast-hint');
+const bar=el('div','',box,'fast-bar');
+const prev=el('button','→ السابق',bar,'fast-prev');
+const next=el('button','التالي ⏎',bar,'fast-next');
+let done_=false;
+const summary=()=>{
+done_=true;
+box.replaceChildren();
+const w=el('div','',box,'fast-sum');
+el('div','✅ خلصت',w,'fast-big');
+el('div','سجلت '+ar(didSave.size)+' · سيبت '+ar(didSkip.size)+' من '+ar(list.length),w);
+el('div','امتحان: '+examName+' — من '+maxStr,w);
+const b=el('button','اقفل',w);b.onclick=close;
+xb.textContent='';
+};
+const show=()=>{
+if(i>=list.length)return summary();
+const k=list[i];
+cnt.textContent=ar(i+1)+' من '+ar(list.length);
+nm.textContent=k.name;
+exl.textContent=examName+' — من '+maxStr;
+inp.value=gotOf(k);
+hint.textContent='اكتب الدرجة ودوس إنتر — لو سبتها فاضية ودوست إنتر الطالب بيتخطى من غير حفظ';
+prev.disabled=(i===0);prev.style.opacity=prev.disabled?'.45':'1';
+try{inp.focus();inp.select()}catch(e){}
+};
+const commit=()=>{
+if(done_||i>=list.length)return;
+const v=inp.value.trim();
+if(v){
+const k=list[i],mark=v+' من '+maxStr;
+k.scores=[...(k.scores||[]).filter(x=>x[0]!==examName),[examName,mark,day||today(),Date.now()]];
+try{autoRes(k,examName,mark,examName)}catch(e){}
+try{save(k)}catch(e){}
+didSave.add(i);didSkip.delete(i);
+}else{didSkip.add(i);didSave.delete(i)}
+i++;show();
+};
+prev.onclick=()=>{if(i>0){i--;show()}};
+next.onclick=commit;
+xb.onclick=()=>{try{box.remove()}catch(e){};try{done&&done()}catch(e){}};
+inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commit()}else if(e.key==='Escape'){e.preventDefault();try{box.remove()}catch(x){};try{done&&done()}catch(x){}}};
+document.body.appendChild(box);
+show();
+}
 function draw(){
 const f=$('filter'),L=$('list'),all=Object.values(kids),gn=k=>k.group||'من غير مجموعة';
 const _sy=window.scrollY||0;
@@ -619,6 +696,9 @@ const li=field('lesson','درس اليوم'),hi=field('hwt','واجب اليوم
 li.onchange=hi.onchange=()=>{const day=sel,v={lesson:li.value.trim(),hwt:hi.value.trim()};mine.forEach(k=>{k.log=k.log||{};const x=k.log[day]=k.log[day]||{};Object.entries(v).forEach(([a,b])=>{if(b)x[a]=b;else delete x[a]});if(!Object.keys(x).length)delete k.log[day];save(k)})};
 const gr=el('details','',f,'c');el('summary','🏆 سجّل امتحان للمجموعة كلها',gr);
 const ex=el('input','',gr);ex.placeholder='اسم الامتحان';const mx=el('input','',gr);mx.placeholder='الدرجة النهائية (مثال: 20)';mx.inputMode='decimal';
+const fastB=el('button','⚡ رصد سريع',gr);fastB.style.cssText='width:100%;margin:8px 0 4px;background:#1c8b80;border-color:#1c8b80;color:#fff;font-weight:bold;padding:12px';
+fastB.onclick=()=>{fastEntry(mine,ex.value.trim(),mx.value.trim(),sel,()=>{try{draw()}catch(e){};say('الرصد السريع اتقفل')})};
+el('div','اكتب اسم الامتحان والدرجة النهائية فوق، وبعدين «رصد سريع» بيوريك طالب واحد ورا التاني — أسرع من الخانات.',gr,'sec');
 /* ---- paste-import: الصق درجات الورقة مرة واحدة ---- */
 const arK=t=>String(t==null?'':t)
 .replace(/[\u0610-\u061A\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g,'')
@@ -1099,9 +1179,9 @@ el('span','—',box,'certrow-ic');
 return row}
 function certsCardForChild(k,r){
 const items=[...(k.scores||[])].map(x=>({ex:x[0],mark:x[1],mk:examMark(x[1]),at:(Number(x[3])||0)||(x[2]?new Date(x[2]+'T12:00').getTime():0)})).filter(x=>certFresh(x.at));
-if(!items.length)return;
 const c=el('div','',r,'c sec-gold');
 el('div','🎖 شهادات ابنك',c,'ch');
+if(!items.length){el('div','مفيش شهادات',c,'certrow-empty');return}
 el('div','امتحانات آخر يومين — اضغط على أي شهادة تفتحها كاملة',c,'sec');
 items.sort((a,b)=>((b.mk&&b.mk.gap<=2)?1:0)-((a.mk&&a.mk.gap<=2)?1:0));
 items.forEach(it=>{if(it.mk&&it.mk.gap<=2)certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk);
