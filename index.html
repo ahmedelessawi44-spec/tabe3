@@ -301,7 +301,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=2*24*60*60*1000;
-const APP_V='2027-01-01ae';
+const APP_V='2027-01-01af';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -1609,7 +1609,7 @@ if(!b){b=document.createElement('div');b.id='msgBar';
 b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99998;background:#a4441c;color:#fff;padding:12px;text-align:center;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer';
 b.onclick=jump;document.body.appendChild(b)}
 b.replaceChildren();
-const t=document.createElement('div');t.textContent='📨 عندك '+n+' رسالة جديدة من أولياء الأمور';
+const t=document.createElement('div');t.textContent='📨 عندك '+(n===1?'رسالة جديدة':(n===2?'رسالتين جداد':n+' رسايل جديدة'))+' من أولياء الأمور';
 const bt=document.createElement('button');bt.textContent='افتح الرسايل';
 bt.style.cssText='margin-top:8px;padding:8px 18px;border-radius:8px;border:0;background:#fff;color:#a4441c;font:inherit;font-weight:bold';
 bt.onclick=e=>{try{e.stopPropagation()}catch(x){};jump()};
