@@ -108,6 +108,8 @@ body.tmode #swBack{display:block}
 .certrow-sub{font-size:11px;opacity:.65;font-weight:normal;margin-top:2px}
 .certrow-ic{font-size:17px;flex:none;opacity:.85}
 .certrow-wrap{padding:0 4px 8px}
+.certrow-quiet{opacity:.7;cursor:default}
+.certrow-quiet .certrow-nm{font-weight:bold}
 .grp-row.me{background:rgba(20,108,67,.12);border-radius:8px;font-weight:bold}
 .grp-nm{min-width:0;overflow-wrap:anywhere;font-weight:bold}
 .grp-ex{font-size:11px;opacity:.65;font-weight:normal;margin-top:1px}
@@ -254,7 +256,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=24*60*60*1000;
-const APP_V='2027-01-01t';
+const APP_V='2027-01-01u';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -1087,24 +1089,35 @@ try{examCertCard(wrap,kk,examName,mk)}catch(e){}
 wrap.hidden=false;
 try{wrap.scrollIntoView({block:'nearest'})}catch(e){}
 }}
+function quietRow(card,label,sub){
+const row=el('div','',card,'certrow');
+const box=el('div','',row,'certrowbtn certrow-quiet');
+const tx=el('div','',box,'certrow-nm');
+el('div',label,tx);
+if(sub)el('div',sub,tx,'certrow-sub');
+el('span','—',box,'certrow-ic');
+return row}
 function certsCardForChild(k,r){
-const items=[...(k.scores||[])].map(x=>({ex:x[0],mark:x[1],mk:examMark(x[1]),at:(Number(x[3])||0)||(x[2]?new Date(x[2]+'T12:00').getTime():0)})).filter(x=>x.mk&&x.mk.gap<=2&&certFresh(x.at));
+const items=[...(k.scores||[])].map(x=>({ex:x[0],mark:x[1],mk:examMark(x[1]),at:(Number(x[3])||0)||(x[2]?new Date(x[2]+'T12:00').getTime():0)})).filter(x=>certFresh(x.at));
 if(!items.length)return;
 const c=el('div','',r,'c sec-gold');
 el('div','🎖 شهادات ابنك',c,'ch');
-el('div','شهادات آخر يومين — اضغط على أي واحدة تفتح الشهادة كاملة',c,'sec');
-items.forEach(it=>certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk))}
+el('div','امتحانات آخر يومين — اضغط على أي شهادة تفتحها كاملة',c,'sec');
+items.sort((a,b)=>((b.mk&&b.mk.gap<=2)?1:0)-((a.mk&&a.mk.gap<=2)?1:0));
+items.forEach(it=>{if(it.mk&&it.mk.gap<=2)certRow(c,it.ex||'امتحان',it.mark,k,it.ex,it.mk);
+else quietRow(c,it.ex||'امتحان','مفيش شهادة'+(it.mark?' — '+it.mark:''))})}
 function certsCardForGroup(k,r){
 if(gradesMode!=='group')return;
 const g=grpKey(k),rows=gradesData&&gradesData.g&&gradesData.g[g];
 if(!rows||!rows.length)return;
-const items=rows.map(row=>({name:row[0],ex:row[1],mark:row[3],mk:examMark(row[3]),at:row[5]})).filter(x=>x.mk&&x.mk.gap<=2&&certFresh(x.at));
+const items=rows.map(row=>({name:row[0],ex:row[1],mark:row[3],mk:examMark(row[3]),at:row[5]})).filter(x=>certFresh(x.at));
 if(!items.length)return;
 const c=el('div','',r,'c sec-gold');
 el('div','🎖 شهادات طلاب المجموعة',c,'ch');
-el('div','شهادات آخر يومين لطلاب «'+(g||'من غير مجموعة')+'» — اضغط على أي واحدة تفتح الشهادة كاملة',c,'sec');
-items.sort((a,b)=>((b.mk.got/b.mk.max)-(a.mk.got/a.mk.max))||String(a.name).localeCompare(String(b.name),'ar'));
-items.forEach(it=>certRow(c,String(it.name||''),(it.ex?it.ex+' — ':'')+(it.mark||''),{name:it.name,group:g},it.ex,it.mk))}
+el('div','امتحانات آخر يومين لطلاب «'+(g||'من غير مجموعة')+'» — اضغط على أي شهادة تفتحها كاملة',c,'sec');
+items.sort((a,b)=>(((b.mk&&b.mk.gap<=2)?1:0)-((a.mk&&a.mk.gap<=2)?1:0))||((b.mk?b.mk.got/b.mk.max:-1)-(a.mk?a.mk.got/a.mk.max:-1))||String(a.name).localeCompare(String(b.name),'ar'));
+items.forEach(it=>{if(it.mk&&it.mk.gap<=2)certRow(c,String(it.name||''),(it.ex?it.ex+' — ':'')+(it.mark||''),{name:it.name,group:g},it.ex,it.mk);
+else quietRow(c,String(it.name||''),'مفيش شهادة'+(it.ex?' — '+it.ex:'')+(it.mark?' — '+it.mark:''))})}
 function report(k,r){
 try{window.__pstate={k:k,r:r}}catch(e){}
 const card=(title,cls)=>{const c=el('div','',r,'c '+(cls||'sec-navy'));if(title)el('div',title,c,'ch');return c};
