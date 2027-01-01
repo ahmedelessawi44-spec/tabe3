@@ -286,7 +286,7 @@ b.onclick=async()=>{if(img.src){img.hidden=!img.hidden;return}say('بيفتح ا
 const today=()=>new Date().toLocaleDateString('en-CA');
 const ST={P:'حضر',L:'متأخر',A:'غاب',E:'مستأذن'},HW=['لسه ما اتحددش','بيعمل الواجب','أحيانًا','مش بيعمل الواجب'],BH=['لسه ما اتحددش','ممتاز','كويس','محتاج انتباه'];
 const count=(days,v)=>days.filter(d=>d[1]===v).length;
-let sel=today();
+let sel=today(),viewDay=today();
 const FL={nos:'مش مذاكر',npr:'مش محضّر',nhw:'ما عملش الواجب'};
 const dn=d=>new Date(d+'T12:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
 const sessions=k=>[...new Set([...Object.keys(k.days),...Object.keys(k.flags||{}),...Object.keys(k.log||{}),...Object.keys(k.pctDay||{}),...(k.scores||[]).map(x=>x[2]).filter(Boolean)])].sort().reverse();
@@ -301,7 +301,7 @@ const WD=['الأحد','الاتنين','التلات','الأربع','الخم�
 const groupSch=g=>(Object.values(kids).find(x=>(x.group||'')===g&&x.sch)||{}).sch;
 const hm=t=>t?new Date('2000-01-01T'+t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}):'';
 const MSG_TTL=2*24*60*60*1000;
-const APP_V='2027-01-01ak';
+const APP_V='2027-01-01al';
 const msgWhen=at=>{const d=new Date(at),t=d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});const b=new Date(today()+'T12:00'),x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);const df=Math.round((b-x)/86400000);return (df===0?'اتبعتت النهاردة ':df===1?'اتبعتت امبارح ':'اتبعتت ')+t};
 const schText=c=>c&&c.d.length?'🕒 '+[6,0,1,2,3,4,5].filter(i=>c.d.includes(i)).map(i=>(WD[i]+' '+hm((c.ts||{})[i]||c.t)).trim()).join('، '):'';
 const isClass=(c,day)=>!c||!c.d.length||c.d.includes(new Date(day+'T12:00').getDay());
@@ -470,6 +470,7 @@ const f=$('filter'),L=$('list'),all=Object.values(kids),gn=k=>k.group||'من غ�
 const _sy=window.scrollY||0;
 try{renderGVis()}catch(e){}
 requestAnimationFrame(()=>{try{if(window.__navTop){window.__navTop=false;window.scrollTo(0,0)}else{window.scrollTo(0,_sy)}}catch(e){}try{decorPanel()}catch(e){}});
+if(today()!==viewDay){viewDay=today();picked=null}
 if(!picked)sel=today();else sel=picked;
 if(document.activeElement!==$('am')&&!$('am').dataset.typed)$('am').value=allMsg();
 f.replaceChildren();L.replaceChildren();
@@ -484,7 +485,7 @@ _tg0.forEach(o=>{const row=el('div','',_tc,'r');row.style.cssText='display:flex;
 const nmx=el('span',o.g,row);nmx.style.cssText='flex:1;font-size:14px;font-weight:bold;min-width:0';
 const tmx=el('span',o.t?hm(o.t):'',row);tmx.style.cssText='font-size:13px;opacity:.75;white-space:nowrap';
 const bb=el('button','افتح',row);bb.style.cssText='padding:7px 14px;border-radius:9px;background:#1c8b80;color:#fff;border:0;font:inherit;font-weight:bold;white-space:nowrap;flex:none;width:auto;max-width:34%';
-bb.onclick=()=>{grp=o.g;try{$('gp').value=o.g}catch(e){}sel=_td0;picked=_td0;cur=null;window.__navTop=true;draw();}})}}catch(e){}
+bb.onclick=()=>{grp=o.g;try{$('gp').value=o.g}catch(e){}sel=today();picked=null;viewDay=today();cur=null;window.__navTop=true;draw();}})}}catch(e){}
 }
 if(cur&&!kids[cur])cur=null;
 $('tools').hidden=!!cur;$('q').hidden=!!cur;$('gp').hidden=grp!==null;
@@ -557,8 +558,8 @@ el('div',kids[c].name+' — '+gn(kids[c])+' — '+new Date(last).toLocaleTimeStr
 lastLine()}).catch(()=>{vbox.textContent='مش قادر أجيب الزوار دلوقتي — الصلاحيات مانعاني'})
 }catch(e){vbox.textContent='مش قادر أجيب الزوار دلوقتي'}
 if(all.length)el('h2','المجموعات',L);
-[...new Set(all.map(gn))].forEach(g=>{el('button','👥 '+g+(schText(groupSch(g==='من غير مجموعة'?'':g))?' — '+schText(groupSch(g==='من غير مجموعة'?'':g)):'')+' — '+all.filter(k=>gn(k)===g).length+' طالب',L,'group').onclick=()=>{grp=g;$('gp').value=g;draw()}});return}
-el('button','رجوع للمجموعات',f,'soft').onclick=()=>{grp=null;$('gp').value='';draw()};
+[...new Set(all.map(gn))].forEach(g=>{el('button','👥 '+g+(schText(groupSch(g==='من غير مجموعة'?'':g))?' — '+schText(groupSch(g==='من غير مجموعة'?'':g)):'')+' — '+all.filter(k=>gn(k)===g).length+' طالب',L,'group').onclick=()=>{grp=g;$('gp').value=g;sel=today();picked=null;viewDay=today();draw()}});return}
+el('button','رجوع للمجموعات',f,'soft').onclick=()=>{grp=null;$('gp').value='';picked=null;sel=today();viewDay=today();draw()};
 el('h2',grp,f);
 const _sc=el('details','',f,'c');_sc.open=true;el('summary','🕒 مواعيد الحصص',_sc);
 const _t=schText((all.find(k=>gn(k)===grp&&k.sch)||{}).sch);
@@ -568,7 +569,7 @@ const _exl=el('div','يوم إضافي:',_exw);_exl.style.cssText='font-size:13p
 const _exi=el('input','',_exw);_exi.type='date';_exi.value=sel;_exi.style.cssText='flex:1;margin:0;padding:8px';
 const _exb=el('button','روح',_exw);_exb.style.cssText='width:auto;padding:8px 16px;margin:0;background:#1c8b80;color:#fff;border:0;border-radius:8px;font-weight:bold';
 _exb.onclick=()=>{const v=_exi.value;if(!v)return say('اختار التاريخ');picked=v;sel=v;window.__openBulk=true;draw();say('اختار اللي حضر واكتب نسبه')}}
-else{el('button','→ رجوع لأسماء الطلاب',f,'soft').onclick=()=>{cur=null;draw()};el('h2','👤 '+kids[cur].name,f);const t=schText(kids[cur].sch);el('div',gn(kids[cur])+(t?' — '+t:''),f)}
+else{el('button','→ رجوع لأسماء الطلاب',f,'soft').onclick=()=>{cur=null;picked=null;sel=today();viewDay=today();draw()};el('h2','👤 '+kids[cur].name,f);const t=schText(kids[cur].sch);el('div',gn(kids[cur])+(t?' — '+t:''),f)}
 if(!cur&&grp!==null){
 const mineAll=all.filter(k=>gn(k)===grp),mNow2=today().slice(0,7);
 const feeC=el('details','',f,'c');el('summary','💵 شهريات الشهر',feeC);
@@ -684,6 +685,9 @@ const dl2=el('a','حفظ الشهادة',cw);dl2.href=url2;dl2.download='شها�
 }catch(e){say('الشهادة ما اتعملتش')}};
 }
 const nav=el('div','',f,'c');el('b','📅 '+(sel===today()?'النهارده':'يوم سابق')+' — '+dn(sel),nav);
+if(sel!==today()){const _pn=el('div','انت بتعدّل يوم '+dn(sel)+' — أي حضور أو درجات بتتسجل على اليوم ده مش النهارده',nav,'sec');_pn.style.cssText='font-weight:bold;background:rgba(191,154,86,.2);border-radius:8px;padding:8px;margin-top:6px';
+const _pb=el('button','↩️ رجّعني للنهارده',nav);_pb.style.cssText='width:100%;margin-top:8px;background:#1c8b80;color:#fff;border:0;border-radius:9px;font:inherit;font-weight:bold;padding:10px;cursor:pointer';
+_pb.onclick=()=>{picked=null;sel=today();viewDay=today();draw()}}
 const cal=el('input','',nav);cal.type='date';cal.value=sel;cal.max=today();cal.setAttribute('aria-label','التقويم');cal.onchange=()=>{const v=cal.value;if(!v||v>today())return;picked=v===today()?null:v;draw()};
 const gs=cur?kids[cur].sch:(all.find(k=>gn(k)===grp&&k.sch)||{}).sch,cls=isClass(gs,sel);
 if(!cls)el('div','⚠️ مفيش حصة للمجموعة دي يوم '+WD[new Date(sel+'T12:00').getDay()],f,'c');
@@ -768,6 +772,19 @@ const sb=el('details','',f,'c');el('summary','🕒 معاد المجموعة (أ
 const boxes=[6,0,1,2,3,4,5].map(i=>{const row=el('div','',sb,'r'),lb=el('label','',row);lb.style.flex='1';const c=el('input','',lb);c.type='checkbox';c.style.width='auto';c.checked=old.d.includes(i);lb.append(' '+WD[i]);const t=el('input','',row);t.type='time';t.style.width='9em';t.value=c.checked?(old.ts||{})[i]||old.t:'';t.setAttribute('aria-label','ساعة حصة '+WD[i]);return[i,c,t]});
 const saveSch=()=>{const on=boxes.filter(x=>x[1].checked),v={d:on.map(x=>x[0]),t:'',ts:Object.fromEntries(on.map(x=>[x[0],x[2].value]))};mine.forEach(k=>{k.sch=v;save(k)});schOpen=true};
 boxes.forEach(x=>{x[2].onchange=()=>{if(x[2].value)x[1].checked=true;saveSch()};x[1].onchange=()=>{saveSch();draw()}});
+const gvc=el('details','',f,'c');el('summary','👁 مين يشوف درجات المجموعة دي',gvc);gvc.open=gvisGrpOpen;gvc.ontoggle=()=>{gvisGrpOpen=gvc.open};
+const gvb=el('div','',gvc);
+const gcur=grpModeRaw(grp),geff=grpModeOf(grp);
+const gmk=(v,ic,t)=>{const x=el('button',ic+' '+t+(geff===v?' ✓':''),gvb);
+x.style.cssText='width:100%;margin:6px 0;text-align:right;font-weight:bold;'+(geff===v?'background:#1c8b80;color:#fff;border-color:#1c8b80':'background:var(--card);color:var(--ink);border:1px solid var(--line)');
+x.setAttribute('aria-pressed',geff===v?'true':'false');
+x.onclick=()=>{if(gcur!==v)setGrpGradesMode(grp,v)};return x};
+gmk('own','👤','درجات ابنه بس');
+gmk('group','👥','درجات المجموعة كلها');
+if(gcur){const ln=el('div','المجموعة دي ليها إعداد لوحدها: '+(geff==='group'?'درجات المجموعة كلها':'درجات ابنه بس'),gvb,'sec');ln.style.fontWeight='bold';
+el('button','↩️ رجّع المجموعة دي لإعداد الصفحة العام',gvb,'soft').onclick=()=>setGrpGradesMode(grp,'')}
+else el('div','المجموعة دي زي إعداد الصفحة العام ('+(gradesMode==='group'?'درجات المجموعة كلها':'درجات ابنه بس')+') — لو غيّرته من فوق هتتغير معاه',gvb,'sec');
+if(geff==='group')el('div','⚠️ كل ولي أمر في المجموعة دي هيشوف أسماء ودرجات باقي الطلاب',gvb,'sec');
 const les=el('div','',f,'c');el('b','📘 درس وواجب يوم '+dn(sel),les);
 const field=(key,ph)=>{const t=el('input','',les);t.placeholder=ph;t.setAttribute('aria-label',ph);t.value=(mine.map(k=>((k.log||{})[sel]||{})[key]).find(Boolean))||'';return t};
 const li=field('lesson','درس اليوم'),hi=field('hwt','واجب اليوم');
@@ -1196,7 +1213,7 @@ catch(e){say('المشاركة ما تمتش — جرّب «حفظ الشهاد�
 }catch(e){}
 return c}
 /* ---- group grades visibility ---- */
-let gradesMode='own',gradesData=null,gradesAt=0,gT=null,whoMode='own',champPrizes={},openMsgs=new Set();
+let gradesMode='own',gradesData=null,gradesAt=0,gT=null,whoMode='own',champPrizes={},openMsgs=new Set(),gradesByGroup={},gvisGrpOpen=false;
 const grpKey=k=>k.group||'';
 function latestExam(k){const a=[...(k.scores||[])].sort((x,y)=>(String(y[2]||'').localeCompare(String(x[2]||''))||((Number(y[3])||0)-(Number(x[3])||0))));return a[0]||null}
 function gradesPayload(){
@@ -1207,7 +1224,7 @@ out[grpKey(k)].push([String(k.name||''),le?String(le[0]||''):'',mk?Math.round(mk
 return {m:m,at:Date.now(),g:out}}
 function writeGrades(){
 if(!Object.keys(kids).length)return;
-const pl=(gradesMode==='group')?gradesPayload():null;
+const pl=((gradesMode==='group')||Object.values(gradesByGroup||{}).some(v=>v==='group'))?gradesPayload():null;
 gradesData=pl;gradesAt=Date.now();
 const p={gradesMode:gradesMode,gradesAt:gradesAt,gradesM:today().slice(0,7),grades:pl};
 try{db.doc('cfg/app').set(p,{merge:true}).catch(()=>{})}catch(e){}}
@@ -1220,6 +1237,18 @@ pushGrades(true);
 try{say(gradesMode==='group'?'اتنفذ على طول — أولياء الأمور هيشوفوا درجات المجموعة':'اتنفذ على طول — كل ولي أمر هيشوف درجات ابنه بس')}catch(e){}
 try{renderGVis()}catch(e){}
 try{const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}}catch(e){}}
+function grpModeRaw(g){try{const v=(gradesByGroup||{})[pzKey(g)];return (v==='own'||v==='group')?v:null}catch(e){return null}}
+function grpModeOf(g){const v=grpModeRaw(g);return v||((gradesMode==='group')?'group':'own')}
+function setGrpGradesMode(g,v){
+try{
+const key=pzKey(g);const m=Object.assign({},gradesByGroup||{});
+if(v==='own'||v==='group')m[key]=v;else delete m[key];
+gradesByGroup=m;
+try{db.doc('cfg/app').set({gradesByGroup:m},{merge:true}).catch(()=>{})}catch(e){}
+pushGrades(true);
+say(v==='group'?('«'+(g||'من غير مجموعة')+'»: أولياء الأمور هيشوفوا درجات المجموعة كلها'):(v==='own'?('«'+(g||'من غير مجموعة')+'»: كل ولي أمر هيشوف درجات ابنه بس'):('«'+(g||'من غير مجموعة')+'»: رجعت لإعداد الصفحة العام')));
+try{draw()}catch(e){}
+}catch(e){}}
 function renderGVis(){
 const b=$('gvisBody');if(!b)return;b.replaceChildren();
 const mk=(v,ic,t)=>{const x=el('button',ic+' '+t+(gradesMode===v?' ✓':''),b);
@@ -1232,7 +1261,7 @@ el('div','الحالي: '+(gradesMode==='group'?'درجات المجموعة ك�
 if(gradesMode==='group')el('div','⚠️ كل ولي أمر هيشوف أسماء ودرجات باقي الطلاب في المجموعة',b,'sec');
 el('div','بيتنفذ على طول — من غير ما ترفع أي حاجة تاني',b,'sec')}
 function grpGradesCard(k,r){
-if(gradesMode!=='group')return;
+if(grpModeOf(grpKey(k))!=='group')return;
 const g=grpKey(k),rows=gradesData&&gradesData.g&&gradesData.g[g];
 if(!rows||!rows.length)return;
 const c=el('div','',r,'c sec-teal');
@@ -1257,7 +1286,7 @@ if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;
 const m2=(v.gradesMode==='group')?'group':'own',at2=Number(v.gradesAt)||0;
 if(at2<gradesAt)return;
 if(m2===gradesMode&&at2===gradesAt)return;
-gradesMode=m2;gradesAt=at2;gradesData=v.grades||null;
+gradesMode=m2;gradesAt=at2;gradesData=v.grades||null;gradesByGroup=(v.gradesByGroup&&typeof v.gradesByGroup==='object')?v.gradesByGroup:{};
 try{renderGVis()}catch(e){}
 const st=window.__pstate;
 if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
@@ -1572,7 +1601,7 @@ try{const _ORD=[['بيانات الطالب',0],['التقييم من 100',1],['
 const _key=n=>{try{const ch=n.querySelector(':scope > .ch');const t=ch?ch.textContent:'';for(const [ss,ii] of _ORD)if(t.indexOf(ss)>=0)return ii}catch(e){}return 99};
 [...r.children].map((n,i)=>({n:n,i:i,kk:_key(n)})).sort((a,b)=>a.kk-b.kk||a.i-b.i).forEach(o=>r.append(o.n))}catch(e){}}
 $('q').oninput=()=>draw();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('panel').hidden&&!picked&&sel!==today())draw()});
+document.addEventListener('visibilitychange',()=>{try{if(document.hidden||$('panel').hidden)return;if(today()!==viewDay){viewDay=today();picked=null;draw();return}if(!picked&&sel!==today())draw()}catch(e){}});
 $('am').oninput=()=>{$('am').dataset.typed=1};
 $('as').onclick=()=>{const list=Object.values(kids),v=$('am').value.trim();if(!list.length)return say('ضيف طلاب الأول');
 const cur=(list.find(k=>k.all)||{}).all||'';const go=()=>{delete $('am').dataset.typed;list.forEach(k=>{k.all=v;k.allAt=Date.now();if(v)k.msgs=[{k:'all',t:v,at:k.allAt},...(k.msgs||[])].slice(0,60);save(k)})};
@@ -1607,6 +1636,7 @@ try{localStorage.setItem('rosterCache',JSON.stringify(kids))}catch(e){}
 try{db.doc('cfg/app').set({ver:APP_V},{merge:true})}catch(e){}
 try{const _cd=await db.doc('cfg/app').get();const _cv=(_cd&&_cd.exists&&_cd.data())||{};
 if(_cv.gradesMode)gradesMode=(_cv.gradesMode==='group')?'group':'own';
+if(_cv.gradesByGroup&&typeof _cv.gradesByGroup==='object')gradesByGroup=_cv.gradesByGroup;
 if(_cv.gradesAt)gradesAt=Number(_cv.gradesAt)||0;
 if(_cv.grades)gradesData=_cv.grades;
 if(_cv.champ)champMode=_cv.champ;
@@ -1614,7 +1644,7 @@ if(_cv.certPhoto!==undefined)certPhotoMode=_cv.certPhoto;
 if(_cv.whoMode)whoMode=(_cv.whoMode==='all')?'all':'own';
 if(_cv.prizes&&typeof _cv.prizes==='object')champPrizes=_cv.prizes;
 }catch(e){}
-$('home').hidden=true;$('panel').hidden=false;say('');draw();try{if(gradesMode==='group')pushGrades(true)}catch(e){}
+$('home').hidden=true;$('panel').hidden=false;say('');draw();try{if(gradesMode==='group'||Object.values(gradesByGroup||{}).some(v=>v==='group'))pushGrades(true)}catch(e){}
 setTimeout(()=>{try{const m=today().slice(0,7);const need=Object.values(kids).filter(x=>x.rankM!==m||x.champM!==m);
 if(need.length){need.forEach((x,i)=>setTimeout(()=>{try{save(x)}catch(e){}},i*120))}}catch(e){}},1200);
 setTimeout(()=>{try{Object.values(kids).forEach((x,i)=>{if(lvlCertsSync(x))setTimeout(()=>{try{save(x)}catch(e){}},i*140)})}catch(e){}},1600);
@@ -1691,7 +1721,7 @@ setTimeout(()=>{try{window.__checkUpd()}catch(e){}},4000);
 setInterval(()=>{try{window.__checkUpd()}catch(e){}try{window.__gradesTick()}catch(e){}},30000);
 try{document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{window.__checkUpd()}catch(e){}try{window.__gradesTick()}catch(e){}}})}catch(e){}
 db.doc('cfg/app').get().then(d=>{const v=(d&&d.exists&&d.data())||{};if(v.champ)champMode=v.champ;if(v.certPhoto!==undefined)certPhotoMode=v.certPhoto;
-if(v.gradesMode)gradesMode=(v.gradesMode==='group')?'group':'own';if(v.whoMode)whoMode=(v.whoMode==='all')?'all':'own';if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;if(v.gradesAt)gradesAt=Number(v.gradesAt)||0;if(v.grades)gradesData=v.grades;
+if(v.gradesMode)gradesMode=(v.gradesMode==='group')?'group':'own';if(v.gradesByGroup&&typeof v.gradesByGroup==='object')gradesByGroup=v.gradesByGroup;if(v.whoMode)whoMode=(v.whoMode==='all')?'all':'own';if(v.prizes&&typeof v.prizes==='object')champPrizes=v.prizes;if(v.gradesAt)gradesAt=Number(v.gradesAt)||0;if(v.grades)gradesData=v.grades;
 try{renderGVis()}catch(e){}
 const st=window.__pstate;if(st&&st.k&&st.r){st.r.replaceChildren();report(st.k,st.r)}
 if(typeof draw==='function'&&!$('panel').hidden)draw()}).catch(()=>{});
