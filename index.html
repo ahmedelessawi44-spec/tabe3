@@ -355,7 +355,7 @@ const PBOX=[['att','الحضور والغياب',30],['hw','الواجب',15],['
 const bk=el('details','',f,'c');bk.open=false;el('summary','📥 إدخال النسب للمجموعة',bk);
 const _grpKids=Object.values(kids).filter(x=>(x.group||'')===grp);
 const _hasRec=d=>_grpKids.some(x=>((x.days||{})[d])||((x.flags||{})[d])||((x.log||{})[d]));
-const _isLessonDay=cls||_hasRec(sel);
+const _isLessonDay=_hasRec(sel)||(()=>{const sc=(all.find(x=>gn(x)===grp&&x.sch)||{}).sch;return !!(sc&&sc.d&&sc.d.includes(new Date(sel+'T12:00').getDay()))})();
 el('div',(_isLessonDay?'نسب حصة ':'مفيش حصة للمجموعة دي يوم ')+dn(sel)+(_isLessonDay?'. الخانة اللي تسيبها فاضية الطالب بياخد درجتها كاملة في الحصة دي.':'. لو حد جالك حصة إضافية علّم عليه تحت.'),bk,'sec');
 const blist=el('div','',bk);
 const renderBulk=()=>{blist.replaceChildren();
@@ -633,8 +633,14 @@ g.fillStyle='#0b2545';g.font=F(104);g.direction='ltr';g.fillText(pv===null?'—'
 g.fillStyle='#5b6b85';g.font=N(26);g.fillText('نسبة الالتزام والمستوى في '+new Date(today().slice(0,7)+'-15').toLocaleDateString('ar-EG',{month:'long',year:'numeric'}),cx,Y(786));
 const rk=(k.rank||[]),ri=rk.findIndex(z=>z[0]===k.name);
 if(ri>=0){g.fillStyle='#5b6b85';g.font=N(26);g.fillText('الترتيب: '+(ri+1)+' من '+rk.length+' في المجموعة',cx,Y(834))}
-if(ri===0){g.fillStyle='#bf9a56';g.font=F(40);g.fillText('بطل المجموعة',cx,Y(896))}else if(ri===1){g.fillStyle='#bf9a56';g.font=F(36);g.fillText('التاني في المجموعة',cx,Y(896))}
-g.strokeStyle='#e2cf9f';g.lineWidth=2;g.beginPath();g.moveTo(390,944);g.lineTo(690,944);g.stroke();
+if(ri===0){g.fillStyle='#bf9a56';g.font=F(40);g.fillText('بطل المجموعة',cx,Y(886))}else if(ri===1){g.fillStyle='#bf9a56';g.font=F(36);g.fillText('التاني في المجموعة',cx,Y(886))}
+const _pz=(k.prize||'').trim();
+if(_pz){let _fs=30;g.font=F(_fs);
+while(g.measureText(_pz).width>840&&_fs>16){_fs-=2;g.font=F(_fs)}
+const _pw=g.measureText(_pz).width+64;
+rr(g,cx-_pw/2,912,_pw,54,27);g.fillStyle='#f6e9c8';g.fill();g.strokeStyle='#dcc38a';g.lineWidth=1.5;g.stroke();
+g.fillStyle='#8a6d2f';g.fillText(_pz,cx,950)}
+else{g.strokeStyle='#e2cf9f';g.lineWidth=2;g.beginPath();g.moveTo(390,944);g.lineTo(690,944);g.stroke();}
 const qx=660,qy=1040,qs=124;
 rr(g,qx-qs/2-8,qy-qs/2-8,qs+16,qs+16,10);g.fillStyle='#ffffff';g.fill();g.strokeStyle='#dcc38a';g.lineWidth=2;g.stroke();
 if(IMG_Q.complete&&IMG_Q.naturalWidth){g.drawImage(IMG_Q,qx-qs/2,qy-qs/2,qs,qs)}
